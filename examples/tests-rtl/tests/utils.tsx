@@ -1,5 +1,6 @@
-import React, { type ReactElement } from "react";
-import { render, type RenderOptions } from "@testing-library/react";
+import { type RenderOptions, render } from "@testing-library/react";
+import type React from "react";
+import type { ReactElement } from "react";
 import { Provider } from "starfx/react";
 import { schema } from "../src/api";
 import { setupStore } from "../src/store";
@@ -15,7 +16,7 @@ const AllTheProviders = ({ children }: { children: React.ReactNode }) => {
 
 const customRender = (
   ui: ReactElement,
-  options?: Omit<RenderOptions, "wrapper">
+  options?: Omit<RenderOptions, "wrapper">,
 ) => render(ui, { wrapper: AllTheProviders, ...options });
 
 // re-export everything

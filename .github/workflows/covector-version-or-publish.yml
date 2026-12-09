@@ -6,39 +6,48 @@ on:
       - main
 
 permissions:
-  # required for npm provenance
-  id-token: write
-  # required to create the GitHub Release
-  contents: write
-  # required for creating the Version Packages Release
-  pull-requests: write
+  contents: read
+
+env:
+  MISE_IDIOMATIC_VERSION_FILE_ENABLE_TOOLS: node,pnpm
 
 jobs:
   version-or-publish:
     runs-on: ubuntu-latest
     timeout-minutes: 65
+    permissions:
+      # required for npm provenance
+      id-token: write
+      # required to create the GitHub Release
+      contents: write
+      # required for creating the Version Packages Release
+      pull-requests: write
     outputs:
       change: ${{ steps.covector.outputs.change }}
       commandRan: ${{ steps.covector.outputs.commandRan }}
       successfulPublish: ${{ steps.covector.outputs.successfulPublish }}
 
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0 # required for use of git history
-      - uses: actions/setup-node@v6
+          persist-credentials: false
+      - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
         with:
-          node-version: 24.x
+          cache: false
       - name: install
-        run: npm ci
+        run: pnpm install --frozen-lockfile
 
       - name: git config
+        env:
+          GIT_PUSHER_NAME: ${{ github.event.pusher.name }}
+          GIT_PUSHER_EMAIL: ${{ github.event.pusher.email }}
         run: |
-          git config --global user.name "${{ github.event.pusher.name }}"
-          git config --global user.email "${{ github.event.pusher.email }}"
+          git config --global user.name "$GIT_PUSHER_NAME"
+          git config --global user.email "$GIT_PUSHER_EMAIL"
 
       - name: build
-        run: npm run build
+        run: pnpm build
 
       - name: covector version or publish (publish when no change files present)
         uses: jbolda/covector/packages/action@covector-v0
@@ -49,17 +58,13 @@ jobs:
           createRelease: true
           recognizeContributors: true
 
-      # We need to run npm again so that `package-lock.json`
-      # is updated and the package.json is formatted per biome
-      # if it needs to be before the PR is created
-      - run: npm install
-        if: steps.covector.outputs.commandRan == 'version'
-      - run: npm run lint
+      # Format any manifest changes made by covector before creating the PR.
+      - run: pnpm lint
         if: steps.covector.outputs.commandRan == 'version'
 
       - name: Create Pull Request With Versions Bumped
         id: cpr
-        uses: peter-evans/create-pull-request@v8
+        uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
         if: steps.covector.outputs.commandRan == 'version'
         with:
           draft: true
@@ -68,3 +73,11 @@ jobs:
           labels: "version updates"
           branch: "release"
           body: ${{ steps.covector.outputs.change }}
+
+  publish-docs:
+    needs: version-or-publish
+    if: needs.version-or-publish.outputs.successfulPublish == 'true'
+    uses: $/.github/workflows/docs.yml
+    secrets:
+      PRIVATE_KEY: ${{ secrets.PRIVATE_KEY }}
+      CERT_PUBKEY: ${{ secrets.CERT_PUBKEY }}

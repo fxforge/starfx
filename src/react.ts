@@ -12,11 +12,15 @@ import {
   type FxStore,
   PERSIST_LOADER_ID,
 } from "./store/index.js";
-import type { AnyState, LoaderState } from "./types.js";
-import type { ActionFn, ActionFnWithPayload } from "./types.js";
+import type {
+  ActionFn,
+  ActionFnWithPayload,
+  AnyState,
+  LoaderState,
+} from "./types.js";
 
-export { useDispatch, useSelector } from "react-redux";
 export type { TypedUseSelectorHook } from "react-redux";
+export { useDispatch, useSelector } from "react-redux";
 
 const {
   useContext,

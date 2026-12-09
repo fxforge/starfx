@@ -1,8 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/tsconfig",
   "compilerOptions": {
-    "baseUrl": ".",
-    "types": ["vitest/globals"],
+    "types": [],
     "lib": ["dom", "dom.iterable", "esnext"],
     "allowJs": true,
     "skipLibCheck": true,
@@ -19,5 +18,5 @@
     "noUnusedLocals": true,
     "jsx": "react-jsx"
   },
-  "include": ["./src"]
+  "include": ["./src", "./tests", "./vitest.config.mts"]
 }

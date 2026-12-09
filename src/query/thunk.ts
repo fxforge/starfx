@@ -1,23 +1,21 @@
 import {
   type Context,
-  Ok,
-  type Operation,
-  type Scope,
   createContext,
   each,
   ensure,
+  Ok,
+  type Operation,
+  type Scope,
   suspend,
   useScope,
 } from "effection";
 import { API_ACTION_PREFIX, takeEvery } from "../action.js";
 import { compose } from "../compose.js";
 import { supervise } from "../fx/index.js";
-import { createKey } from "./create-key.js";
-import { isFn, isObject } from "./util.js";
-
 import { createReplaySignal } from "../fx/replay-signal.js";
 import { IdContext } from "../store/store.js";
 import type { ActionWithPayload, AnyAction, Next, Payload } from "../types.js";
+import { createKey } from "./create-key.js";
 import type {
   CreateAction,
   CreateActionPayload,
@@ -27,6 +25,7 @@ import type {
   Supervisor,
   ThunkCtx,
 } from "./types.js";
+import { isFn, isObject } from "./util.js";
 
 /**
  * API for creating and managing thunk-style actions.
@@ -231,11 +230,9 @@ type Visors = (scope: Scope) => () => Operation<void>;
  * ```
  */
 export function createThunks<Ctx extends ThunkCtx = ThunkCtx<any>>(
-  {
-    supervisor = takeEvery,
-  }: {
-    supervisor?: Supervisor;
-  } = { supervisor: takeEvery },
+  { supervisor = takeEvery }: { supervisor?: Supervisor } = {
+    supervisor: takeEvery,
+  },
 ): ThunksApi<Ctx> {
   const storeRegistration = new Set();
   const watch = createReplaySignal<Visors, void>();

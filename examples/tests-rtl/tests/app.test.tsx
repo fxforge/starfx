@@ -1,9 +1,7 @@
-import React from "react";
-import "@testing-library/jest-dom";
-import { expect, test } from "@jest/globals";
-import { fireEvent, render, screen, waitFor } from "./utils";
+import { expect, test } from "vitest";
 import { fetchUsers } from "../src/api";
 import { App } from "../src/app";
+import { fireEvent, render, screen, waitFor } from "./utils";
 
 test("loads homepage", async () => {
   render(<App id="1" />);
@@ -22,7 +20,7 @@ test("fetches users", async () => {
           id: 2,
           name: "Ervin Howell",
         },
-      ])
+      ]),
     );
     yield* next();
   });

@@ -1,22 +1,33 @@
 name: docs
 on:
-  push:
-    branches:
-      - main
+  workflow_call:
+    secrets:
+      PRIVATE_KEY:
+        required: true
+      CERT_PUBKEY:
+        required: false
+
+permissions:
+  contents: read
+
 jobs:
   static:
     runs-on: ubuntu-latest
+    env:
+      MISE_IDIOMATIC_VERSION_FILE_ENABLE_TOOLS: go
     defaults:
       run:
         working-directory: ./docs
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # need entire history
           fetch-depth: 0
-      - uses: actions/setup-go@v4
+          persist-credentials: false
+      - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
         with:
-          go-version: "1.22"
+          working_directory: ./docs
+          cache: false
       - name: generate site
         run: |
           go mod tidy
@@ -25,7 +36,7 @@ jobs:
         id: vars
         run: echo "sha_short=$(git rev-parse --short HEAD)" >> $GITHUB_OUTPUT
       - name: publish to pgs
-        uses: picosh/pgs-action@main
+        uses: picosh/pgs-action@0d60810fbc38ef6f21549bbc70fe8ec86c338012 # main (includes the post-v5 rsync change)
         with:
           key: ${{ secrets.PRIVATE_KEY }}
           cert_pubkey: ${{ secrets.CERT_PUBKEY }}

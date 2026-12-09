@@ -172,7 +172,7 @@ export interface LoaderOutput<
   resetByIds: (ids: string[]) => (s: S) => void;
 }
 
-const ts = () => new Date().getTime();
+const ts = () => Date.now();
 
 /**
  * Create a loader slice for tracking async loader state keyed by id.

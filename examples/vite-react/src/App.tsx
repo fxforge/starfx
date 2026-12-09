@@ -1,10 +1,10 @@
 import {
-  TypedUseSelectorHook,
+  type TypedUseSelectorHook,
   useDispatch,
   useSelector as useSel,
 } from "starfx/react";
 import "./App.css";
-import { AppState, fetchUsers, schema } from "./api.ts";
+import { type AppState, fetchUsers, schema } from "./api.ts";
 
 const useSelector: TypedUseSelectorHook<AppState> = useSel;
 
@@ -15,7 +15,9 @@ function App({ id }: { id: string }) {
   return (
     <div>
       <div>hi there, {user.name}</div>
-      <button onClick={() => dispatch(fetchUsers())}>Fetch users</button>
+      <button type="button" onClick={() => dispatch(fetchUsers())}>
+        Fetch users
+      </button>
       {userList.map((u) => {
         return (
           <div key={u.id}>

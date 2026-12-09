@@ -1,12 +1,12 @@
 import { sleep } from "effection";
 import { Ok, type Operation, parallel, put, take } from "../index.js";
 import {
-  PERSIST_LOADER_ID,
-  type PersistAdapter,
   createPersistor,
   createSchema,
   createStore,
   createTransform,
+  PERSIST_LOADER_ID,
+  type PersistAdapter,
   persistStoreMdw,
   slice,
 } from "../store/index.js";
@@ -298,8 +298,9 @@ test("persists a filtered nested part of a slice", async () => {
         yield* schema.update(schema.loaders.success({ id: "A" }));
         yield* schema.update(schema.loaders.success({ id: "B" }));
         yield* schema.update(schema.loaders.success({ id: "C" }));
-        // wait a tick to ensure ordering
-        yield* sleep(0);
+        // Yield to the event loop and let the clock advance so the second loader
+        // gets a newer lastRun.
+        yield* sleep(10);
         yield* schema.update(
           schema.loaders.start({
             id: "A [POST]|5678",

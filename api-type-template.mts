@@ -1,8 +1,37 @@
-import { writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 
-console.log("writing api template file");
-createTemplateFile(createQueryApi());
-console.log("DONE!");
+const output = "src/query/api-types.ts";
+const biome = createRequire(import.meta.url).resolve(
+  "@biomejs/biome/bin/biome",
+);
+const formatted = spawnSync(
+  process.execPath,
+  [biome, "check", "--write", `--stdin-file-path=${output}`],
+  {
+    encoding: "utf8",
+    input: createQueryApi(),
+    stdio: ["pipe", "pipe", "inherit"],
+  },
+);
+if (formatted.error) throw formatted.error;
+if (formatted.status !== 0) throw new Error("Biome failed to format API types");
+
+if (process.argv.includes("--check")) {
+  if (
+    !existsSync(output) ||
+    readFileSync(output, "utf8") !== formatted.stdout
+  ) {
+    console.error(
+      `${output} is out of date. Run pnpm template to regenerate it.`,
+    );
+    process.exitCode = 1;
+  }
+} else {
+  writeFileSync(output, formatted.stdout);
+  console.log(`Generated ${output}`);
+}
 
 function createQueryApi() {
   const methods = [
@@ -25,7 +54,7 @@ ${method}(req: { supervisor?: Supervisor }): CreateAction<Ctx>;
 ${method}<P>(
   req: { supervisor?: Supervisor }
 ): CreateActionWithPayload<Omit<Ctx, 'payload'> & Payload<P>, P>;
-${method}<P extends never, ApiSuccess, ApiError = unknown>(
+${method}<_P extends never, ApiSuccess, ApiError = unknown>(
   req: { supervisor?: Supervisor }
 ): CreateAction<Omit<Ctx, 'json'> & FetchJson<ApiSuccess, ApiError extends unknown ? Ctx["_error"] : ApiError>, ApiSuccess>;
 ${method}<P, ApiSuccess, ApiError = unknown>(req: {
@@ -51,7 +80,7 @@ ${method}<P>(
 ${method}<P, Gtx extends Ctx = Ctx>(
   fn: MiddlewareApiCo<Gtx>,
 ): CreateActionWithPayload<Gtx, P>;
-${method}<P extends never, ApiSuccess, ApiError = unknown>(
+${method}<_P extends never, ApiSuccess, ApiError = unknown>(
   fn: MiddlewareApiCo<Omit<Ctx, 'json'> & FetchJson<ApiSuccess, ApiError extends unknown ? Ctx["_error"] : ApiError>>,
 ): CreateAction<Omit<Ctx, 'json'> & FetchJson<ApiSuccess, ApiError extends unknown ? Ctx["_error"] : ApiError>, ApiSuccess>;
 ${method}<P, ApiSuccess, ApiError = unknown>(
@@ -80,7 +109,7 @@ ${method}<P, Gtx extends Ctx = Ctx>(
   req: { supervisor?: Supervisor },
   fn: MiddlewareApiCo<Gtx>,
 ): CreateActionWithPayload<Gtx, P>;
-${method}<P extends never, ApiSuccess, ApiError = unknown>(
+${method}<_P extends never, ApiSuccess, ApiError = unknown>(
   req: { supervisor?: Supervisor },
   fn: MiddlewareApiCo<Omit<Ctx, 'json'> & FetchJson<ApiSuccess, ApiError extends unknown ? Ctx["_error"] : ApiError>>,
 ): CreateAction<Omit<Ctx, 'json'> & FetchJson<ApiSuccess, ApiError extends unknown ? Ctx["_error"] : ApiError>, ApiSuccess>;
@@ -104,7 +133,7 @@ ${method}(name: ApiName): CreateAction<Ctx>;
 ${method}<P>(
   name: ApiName,
 ): CreateActionWithPayload<Omit<Ctx, 'payload'> & Payload<P>, P>;
-${method}<P extends never, ApiSuccess, ApiError = unknown>(
+${method}<_P extends never, ApiSuccess, ApiError = unknown>(
   name: ApiName,
 ): CreateAction<Omit<Ctx, 'json'> & FetchJson<ApiSuccess, ApiError extends unknown ? Ctx["_error"] : ApiError>, ApiSuccess>;
 ${method}<P, ApiSuccess, ApiError = unknown>(
@@ -129,7 +158,7 @@ ${method}<P, Gtx extends Ctx = Ctx>(
   name: ApiName,
   req: { supervisor?: Supervisor }
 ): CreateActionWithPayload<Gtx, P>;
-${method}<P extends never, ApiSuccess, ApiError = unknown>(
+${method}<_P extends never, ApiSuccess, ApiError = unknown>(
   name: ApiName,
   req: { supervisor?: Supervisor }
 ): CreateAction<Omit<Ctx, 'json'> & FetchJson<ApiSuccess, ApiError extends unknown ? Ctx["_error"] : ApiError>, ApiSuccess>;
@@ -160,7 +189,7 @@ ${method}<P, Gtx extends Ctx = Ctx>(
   name: ApiName,
   fn: MiddlewareApiCo<Gtx>,
 ): CreateActionWithPayload<Gtx, P>;
-${method}<P extends never, ApiSuccess, ApiError = unknown>(
+${method}<_P extends never, ApiSuccess, ApiError = unknown>(
   name: ApiName,
   fn: MiddlewareApiCo<Omit<Ctx, 'json'> & FetchJson<ApiSuccess, ApiError extends unknown ? Ctx["_error"] : ApiError>>,
 ): CreateAction<Omit<Ctx, 'json'> & FetchJson<ApiSuccess, ApiError extends unknown ? Ctx["_error"] : ApiError>, ApiSuccess>;
@@ -202,7 +231,7 @@ ${method}<P, Gtx extends Ctx = Ctx>(
   req: { supervisor?: Supervisor },
   fn: MiddlewareApiCo<Gtx>,
 ): CreateActionWithPayload<Gtx, P>;
-${method}<P extends never, ApiSuccess, ApiError = unknown>(
+${method}<_P extends never, ApiSuccess, ApiError = unknown>(
   name: ApiName,
   req: { supervisor?: Supervisor },
   fn: MiddlewareApiCo<Omit<Ctx, 'json'> & FetchJson<ApiSuccess, ApiError extends unknown ? Ctx["_error"] : ApiError>>,
@@ -226,7 +255,7 @@ ${method}<P, ApiSuccess, ApiError = unknown>(
 
   const tmpl = `/**
 * This is an auto-generated file, do not edit directly!
-* Run "yarn template" to generate this file.
+* Run "pnpm template" to generate this file.
 */
 import type { ThunksApi } from "./thunk.js";
 import type {
@@ -256,8 +285,4 @@ ${regMethods}
 }`;
 
   return tmpl;
-}
-
-function createTemplateFile(tmpl: string) {
-  writeFileSync("./src/query/api-types.ts", tmpl);
 }

@@ -47,5 +47,5 @@ export const fetchUsers = api.get<never, Omit<User, "age">[]>(
     }
 
     yield* schema.update(schema.users.add(users));
-  }
+  },
 );

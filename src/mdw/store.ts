@@ -2,8 +2,8 @@ import { compose } from "../compose.js";
 import type { ApiCtx, ThunkCtxWLoader } from "../query/index.js";
 import {
   type LoaderOutput,
-  type TableOutput,
   select,
+  type TableOutput,
   updateStore,
 } from "../store/index.js";
 import type { AnyState, Next } from "../types.js";

@@ -1,25 +1,24 @@
 {
   "name": "parcel-react",
+  "private": true,
   "source": "src/index.html",
   "scripts": {
-    "start": "parcel --host 0.0.0.0",
-    "build": "parcel build"
+    "start": "parcel --no-autoinstall --host 0.0.0.0",
+    "build": "parcel build --no-autoinstall"
   },
   "browserslist": "> 0.5%, last 2 versions, not dead",
-  "@parcel/resolver-default": {
-    "packageExports": true
-  },
   "alias": {
-    "node:process": false
+    "node:process": false,
+    "starfx/react": "starfx/dist/esm/react.js"
   },
   "dependencies": {
-    "react": "^19.1.0",
-    "react-dom": "^19.1.0",
-    "react-redux": "^9.1.2",
-    "starfx": "file:../.."
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "react-redux": "catalog:",
+    "starfx": "workspace:*"
   },
   "devDependencies": {
-    "parcel": "^2.15.4",
+    "parcel": "^2.16.4",
     "process": "^0.11.10"
   }
 }

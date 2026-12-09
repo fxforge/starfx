@@ -1,16 +1,16 @@
 import {
-  type Operation,
-  type Result,
   createScope,
+  type Operation,
   parallel,
   put,
+  type Result,
   sleep,
   take,
 } from "../index.js";
 import {
+  createStore,
   StoreContext,
   StoreUpdateContext,
-  createStore,
   updateStore,
 } from "../store/index.js";
 import { expect, test } from "../test.js";

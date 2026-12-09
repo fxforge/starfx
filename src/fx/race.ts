@@ -55,6 +55,7 @@ export function raceMap<T>(opMap: OpMap): Operation<{
     ? ReturnType<OpMap[K]>
     : OpMap[K];
 }> {
+  // biome-ignore lint/correctness/noComponentHookFactories: Race is an Effection resource, not a React component.
   return resource(function* Race(provide) {
     const keys = Object.keys(opMap);
     const taskMap: { [key: string]: Task<unknown> } = {};

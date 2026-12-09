@@ -1,7 +1,7 @@
 import type { Next } from "../types.js";
 import type { ApiName, QueryApi } from "./api-types.js";
-import { createThunks } from "./thunk.js";
 import type { ThunksApi } from "./thunk.js";
+import { createThunks } from "./thunk.js";
 import type { ApiCtx, ApiRequest } from "./types.js";
 
 /**

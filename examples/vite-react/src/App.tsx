@@ -1,6 +1,4 @@
-import {
-  useDispatch,
-} from "starfx/react";
+import { useDispatch } from "starfx/react";
 import "./App.css";
 import { fetchUsers, schema, useSelector } from "./api.ts";
 
@@ -11,7 +9,9 @@ function App({ id }: { id: string }) {
   return (
     <div>
       <div>hi there, {user.name}</div>
-      <button onClick={() => dispatch(fetchUsers())}>Fetch users</button>
+      <button type="button" onClick={() => dispatch(fetchUsers())}>
+        Fetch users
+      </button>
       {userList.map((u) => {
         return (
           <div key={u.id}>

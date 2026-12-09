@@ -1,4 +1,4 @@
-import { type Operation, call } from "effection";
+import { call, type Operation } from "effection";
 import { put } from "../action.js";
 import { compose } from "../compose.js";
 import { safe } from "../fx/index.js";
@@ -14,6 +14,7 @@ import type {
 import { mergeRequest } from "../query/util.js";
 import type { AnyAction, Next } from "../types.js";
 import * as fetchMdw from "./fetch.js";
+
 export * from "./fetch.js";
 
 /**
@@ -216,11 +217,7 @@ export function* perf<Ctx extends PerfCtx = PerfCtx>(ctx: Ctx, next: Next) {
  * ```
  */
 export function fetch<CurCtx extends FetchJsonCtx = FetchJsonCtx>(
-  {
-    baseUrl = "",
-  }: {
-    baseUrl?: string;
-  } = { baseUrl: "" },
+  { baseUrl = "" }: { baseUrl?: string } = { baseUrl: "" },
 ) {
   return compose<CurCtx>([
     fetchMdw.composeUrl(baseUrl),

@@ -13,7 +13,7 @@ The most basic version of a supervisor is simply an infinite loop that calls a
 child task:
 
 ```ts
-import { call, sleep } from "effection";
+import { call, sleep } from "starfx/effection";
 
 function* supervisor() {
   while (true) {
@@ -39,7 +39,7 @@ for events and if they fail, restart them.
 
 ```ts
 import { parallel, take } from "starfx";
-import { run } from "effection";
+import { run } from "starfx/effection";
 
 function* watchFetch() {
   while (true) {

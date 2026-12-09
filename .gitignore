@@ -10,3 +10,16 @@ docs/public/*
 dist/
 src/package.json
 .playwright*
+.parcel-cache/
+
+# Ignore artifacts from package managers this workspace doesn't use.
+.yarn/
+yarn.lock
+package-lock.json
+
+# Local environment overrides and IDE settings.
+.env.local
+.env.*.local
+.idea/
+
+*.tsbuildinfo

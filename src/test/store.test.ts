@@ -1,24 +1,23 @@
 import {
-  type Operation,
-  type Result,
   createScope,
   createThunks,
+  type Operation,
   parallel,
   put,
+  type Result,
   resource,
   sleep,
   take,
 } from "../index.js";
 import {
-  StoreContext,
-  StoreUpdateContext,
   createSchema,
   createStore,
   registerResource,
+  StoreContext,
+  StoreUpdateContext,
   slice,
   updateStore,
 } from "../store/index.js";
-import type { FxMap } from "../store/types.js";
 import { describe, expect, test } from "../test.js";
 
 interface User {

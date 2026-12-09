@@ -1,9 +1,8 @@
 {
   "$schema": "https://json.schemastore.org/tsconfig",
   "compilerOptions": {
-    "baseUrl": ".",
     "forceConsistentCasingInFileNames": true,
-    "ignoreDeprecations": "5.0",
+    "types": [],
     "lib": ["dom", "dom.iterable", "esnext"],
     "allowJs": true,
     "skipLibCheck": true,
@@ -23,5 +22,5 @@
       "starfx/react": ["../../src/react.ts"]
     }
   },
-  "include": ["./src"]
+  "include": ["./src", "./tests", "./vitest.config.mts"]
 }

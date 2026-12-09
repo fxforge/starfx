@@ -1,8 +1,7 @@
 import {
-  type ThunkCtx,
   createAction,
   createThunks,
-  sleep,
+  type ThunkCtx,
   takeLatest,
 } from "../index.js";
 import { matcher } from "../matcher.js";

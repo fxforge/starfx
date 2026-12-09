@@ -8,9 +8,15 @@ export function App({ id }) {
   return (
     <div>
       <div>hi there, {user.name}</div>
-      <button onClick={() => dispatch(fetchUsers())}>Fetch users</button>
+      <button type="button" onClick={() => dispatch(fetchUsers())}>
+        Fetch users
+      </button>
       {userList.map((u) => {
-        return <div key={u.id}>({u.id}) {u.name}</div>;
+        return (
+          <div key={u.id}>
+            ({u.id}) {u.name}
+          </div>
+        );
       })}
     </div>
   );

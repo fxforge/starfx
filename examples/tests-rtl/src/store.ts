@@ -1,5 +1,5 @@
-import { api, schema } from "./api";
 import { createStore } from "starfx";
+import { api, schema } from "./api";
 
 export function setupStore({ initialState = {} } = {}) {
   void initialState;

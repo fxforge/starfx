@@ -14,7 +14,7 @@ A `resource` is useful in encapsulating logic or functionality. It is particular
 This is a contrived resource, but demonstrates the implementation and use of a resource.
 
 ```ts
-import { resource } from "effection";
+import { resource } from "starfx/effection";
 
 function guessAge(): Operation<{ guess: number; cumulative: number | null }> {
   return resource(function* (provide) {

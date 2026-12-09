@@ -1,10 +1,13 @@
-import { createApi, createSchema, mdw, slice } from "starfx";
+import { createApi, createSchema, type IdProp, mdw, slice } from "starfx";
 import { createTypedHooks } from "starfx/react";
 
-const emptyUser = { id: "", name: "" };
-type User = typeof emptyUser;
+interface User {
+  id: IdProp;
+  name: string;
+}
+
 export const schema = createSchema({
-  users: slice.table({ empty: emptyUser }),
+  users: slice.table<User>({ empty: { id: "", name: "" } }),
   cache: slice.table(),
   loaders: slice.loaders(),
 });
@@ -14,22 +17,22 @@ api.use(mdw.api({ schema }));
 api.use(api.routes());
 api.use(mdw.fetch({ baseUrl: "https://jsonplaceholder.typicode.com" }));
 
-export const fetchUsers = api.get("/users", function* (ctx, next) {
-  yield* next();
+export const fetchUsers = api.get<never, User[]>(
+  "/users",
+  function* (ctx, next) {
+    yield* next();
 
-  if (!ctx.json.ok) {
-    return;
-  }
+    if (!ctx.json.ok) {
+      return;
+    }
 
-  const users = (ctx.json.value as User[]).reduce<Record<string, User>>(
-    (acc, user) => {
+    const users = ctx.json.value.reduce<Record<IdProp, User>>((acc, user) => {
       acc[user.id] = user;
       return acc;
-    },
-    {},
-  );
+    }, {});
 
-  yield* schema.update(schema.users.add(users));
-});
-const { useSelector } = createTypedHooks(schema);
-export { useSelector };
+    yield* schema.update(schema.users.add(users));
+  },
+);
+
+export const { useSelector } = createTypedHooks(schema);

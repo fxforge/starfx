@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
-import { fireEvent, render, screen, waitFor } from "./utils";
 import { fetchUsers } from "../src/api";
 import { App } from "../src/app";
+import { fireEvent, render, screen, waitFor } from "./utils";
 
 test("loads homepage", async () => {
   render(<App id="1" />);
@@ -20,7 +20,7 @@ test("fetches users", async () => {
           id: 2,
           name: "Ervin Howell",
         },
-      ])
+      ]),
     );
     yield* next();
   });

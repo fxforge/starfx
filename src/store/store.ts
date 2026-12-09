@@ -1,9 +1,9 @@
 import {
-  type Operation,
-  type Scope,
   createContext,
   createScope,
   createSignal,
+  type Operation,
+  type Scope,
 } from "effection";
 import { type Draft, enablePatches, produceWithPatches } from "immer";
 import { ActionContext, emit } from "../action.js";
@@ -11,7 +11,6 @@ import { parallel } from "../fx/parallel.js";
 import type { AnyAction } from "../types.js";
 import { StoreContext } from "./context.js";
 import { createRun } from "./run.js";
-import { DEFAULT_SCHEMA_KEY } from "./types.js";
 import type {
   AnyFxSchema,
   FxSchema,
@@ -23,12 +22,11 @@ import type {
   StoreSchemaRegistry,
   StoreUpdater,
 } from "./types.js";
+import { DEFAULT_SCHEMA_KEY } from "./types.js";
 
-type StoreContextValue = ReturnType<
-  typeof StoreContext.expect
-> extends Operation<infer T>
-  ? T
-  : never;
+type StoreContextValue =
+  ReturnType<typeof StoreContext.expect> extends Operation<infer T> ? T : never;
+
 const stubMsg = "This is merely a stub, not implemented";
 
 let id = 0;
@@ -166,7 +164,9 @@ export function createStore({
     const nextState = produceWithPatches(
       state,
       (draft: Draft<SliceFromSchema<SchemaMap>>) => {
-        upds.forEach((updater) => updater(draft));
+        upds.forEach((updater) => {
+          updater(draft);
+        });
       },
     );
 

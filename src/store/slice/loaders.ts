@@ -142,7 +142,7 @@ export interface LoaderOutput
   initialState: LoaderTable;
 }
 
-const ts = () => new Date().getTime();
+const ts = () => Date.now();
 
 export const createLoaders = ({
   name,

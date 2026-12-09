@@ -32,7 +32,7 @@ Each run of a thunk gets its own `ctx` object which provides a substrate to
 communicate between middleware.
 
 ```ts
-import { until } from "effection";
+import { until } from "starfx/effection";
 import { createThunks, mdw } from "starfx";
 
 const thunks = createThunks();

@@ -1,21 +1,24 @@
 {
   "name": "tests-rtl",
+  "private": true,
   "scripts": {
-    "test": "vitest run"
+    "test": "pnpm test:run",
+    "test:run": "vitest run",
+    "typecheck": "tsc"
   },
   "dependencies": {
-    "starfx": "file:../.."
+    "starfx": "workspace:*"
   },
   "devDependencies": {
-    "@testing-library/dom": "^10.4.0",
-    "@testing-library/jest-dom": "^6.6.3",
-    "@testing-library/react": "^16.3.0",
-    "@testing-library/user-event": "^14.6.1",
-    "jsdom": "^26.1.0",
-    "react": "^19.1.0",
-    "react-dom": "^19.1.0",
-    "react-redux": "^9.1.2",
-    "vitest": "^4.0.7",
-    "whatwg-fetch": "^3.6.20"
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/jest-dom": "^8.0.0",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.13",
+    "jsdom": "^31.0.1",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "react-redux": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
   }
 }

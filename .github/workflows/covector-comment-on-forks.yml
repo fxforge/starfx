@@ -17,7 +17,7 @@ jobs:
   download:
     runs-on: ubuntu-latest
     if: github.event.workflow_run.conclusion == 'success' &&
-      (github.event.workflow_run.head_repository.full_name != github.repository || github.actor == 'dependabot[bot]')
+      (github.event.workflow_run.head_repository.full_name != github.repository || github.event.workflow_run.actor.id == 49699333)
     steps:
       - name: covector status
         uses: jbolda/covector/packages/action@covector-v0

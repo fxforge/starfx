@@ -9,26 +9,35 @@ on:
 permissions:
   contents: read
 
+env:
+  MISE_IDIOMATIC_VERSION_FILE_ENABLE_TOOLS: node,pnpm
+
 jobs:
   test:
     runs-on: ubuntu-latest
     steps:
       - name: checkout
-        uses: actions/checkout@v6
-
-      - name: setup node
-        uses: actions/setup-node@v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version: 24.x
+          persist-credentials: false
+
+      - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
 
       - name: install
-        run: npm install
+        run: pnpm install --frozen-lockfile
 
-      - name: lint
-        run: npm run ci
+      - name: lint and formatting
+        run: pnpm run ci
 
-      - name: test
-        run: npm test
+      - name: build library and check generated API types
+        run: pnpm build
 
-      - name: test build
-        run: npm run build
+      # The library is already built, so skip pnpm's prerequisite build tasks.
+      - name: type-check library and examples
+        run: pnpm --filter '*' --no-sort run --if-present typecheck
+
+      - name: run library and React Testing Library tests
+        run: pnpm --filter '*' --no-sort run --if-present test:run
+
+      - name: build examples
+        run: pnpm --filter './examples/*' run --if-present build

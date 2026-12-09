@@ -17,7 +17,7 @@
           "url": "https://registry.npmjs.com/${ pkg.pkg }/${ pkg.pkgFile.version }"
         }
       },
-      "publish": ["npm publish --provenance --access public"]
+      "publish": ["pnpm publish --provenance --access public"]
     }
   },
   "packages": {

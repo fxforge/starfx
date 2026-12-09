@@ -2,6 +2,8 @@ module github.com/neurosnap/starfx/docs
 
 go 1.22
 
+toolchain go1.22.12
+
 // replace github.com/picosh/pdocs => /home/erock/dev/pico/pdocs
 
 require github.com/picosh/pdocs v0.0.0-20241118044720-1a43b70d33b7

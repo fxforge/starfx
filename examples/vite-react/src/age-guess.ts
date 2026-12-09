@@ -1,5 +1,5 @@
-import { type Operation, resource } from "effection";
 import { registerResource } from "starfx";
+import { type Operation, resource } from "starfx/effection";
 
 export function guessAge(): Operation<{ guess: number; accumulated: number }> {
   console.log("started");

@@ -1,3 +1,4 @@
+import type { ApiCtx, Next, ThunkCtx } from "../index.js";
 import {
   createApi,
   createKey,
@@ -9,7 +10,6 @@ import {
   until,
   waitFor,
 } from "../index.js";
-import type { ApiCtx, Next, ThunkCtx } from "../index.js";
 import {
   createSchema,
   createStore,

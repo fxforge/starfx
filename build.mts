@@ -5,33 +5,41 @@ import { execaSync } from "execa";
 
 const $ = execaSync({ stdio: "inherit" });
 
-$`rm -rf ./dist`;
+fs.rmSync("./dist", { recursive: true, force: true });
 
-function writePackageJson(dir: string, fields: Record<string, any>) {
+function writePackageJson(
+  dir: string,
+  fields: { type: "module" | "commonjs" },
+) {
   const packageJsonPath = path.join(path.resolve(dir), "package.json");
-  fs.mkdirSync(dir, {
-    recursive: true,
-  });
+  fs.mkdirSync(dir, { recursive: true });
   console.log(`writing package.json to ${packageJsonPath}...`);
-  fs.writeFileSync(packageJsonPath, JSON.stringify(fields, null, 2));
+  fs.writeFileSync(packageJsonPath, JSON.stringify(fields, null, 2), {
+    flag: "wx",
+  });
   return packageJsonPath;
 }
 
 console.log("building ESM...");
 const esmPkg = writePackageJson("./src", { type: "module" });
-$`npx tsc -p tsconfig.esm.json`;
-fs.rmSync(esmPkg, { force: true });
-
+try {
+  $`pnpm exec tsc -p tsconfig.esm.json`;
+} finally {
+  fs.rmSync(esmPkg, { force: true });
+}
 writePackageJson("./dist/esm", { type: "module" });
 
 console.log("building CJS...");
 const cjsPkg = writePackageJson("./src", { type: "commonjs" });
-$`npx tsc -p tsconfig.cjs.json`;
-fs.rmSync(cjsPkg, { force: true });
+try {
+  $`pnpm exec tsc -p tsconfig.cjs.json`;
+} finally {
+  fs.rmSync(cjsPkg, { force: true });
+}
 writePackageJson("./dist/cjs", { type: "commonjs" });
 
 console.log("building types...");
-$`npx tsc -p tsconfig.types.json`;
+$`pnpm exec tsc -p tsconfig.types.json`;
 writePackageJson("./dist/types", { type: "commonjs" });
 
 console.log("DONE.");

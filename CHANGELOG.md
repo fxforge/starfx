@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.17.0]
+
+- [`8c3ee4e`](https://github.com/fxforge/starfx/commit/8c3ee4e044ee102273d06d792bd4f38577ed93d2) ([#92](https://github.com/fxforge/starfx/pull/92) by [@jbolda](https://github.com/fxforge/starfx/../../jbolda)) Import `effection`'s full public API from `starfx/effection` without installing `effection` separately. Existing `effection` re-exports from `starfx` remain available for compatibility, but are marked deprecated.
+
+### Dependencies
+
+- [`8c3ee4e`](https://github.com/fxforge/starfx/commit/8c3ee4e044ee102273d06d792bd4f38577ed93d2) ([#92](https://github.com/fxforge/starfx/pull/92) by [@jbolda](https://github.com/fxforge/starfx/../../jbolda)) Re-export through `starfx/effection` and deprecate any `effection` exports through `starfx`. This will improve clarity to which docs would be appropriate to consult.
+
+### Changes Supporting Development
+
+- [`8c3ee4e`](https://github.com/fxforge/starfx/commit/8c3ee4e044ee102273d06d792bd4f38577ed93d2) ([#92](https://github.com/fxforge/starfx/pull/92) by [@jbolda](https://github.com/fxforge/starfx/../../jbolda)) Moved over to using `pnpm` and updated most of the repo devDeps.
+
 ## \[0.16.1]
 
 ### Dependencies

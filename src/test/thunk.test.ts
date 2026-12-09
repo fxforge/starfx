@@ -1,4 +1,11 @@
 import { API_ACTION_PREFIX } from "../action.js";
+import type {
+  CreateAction,
+  CreateActionWithPayload,
+  Next,
+  Operation,
+  ThunkCtx,
+} from "../index.js";
 import {
   call,
   createThunks,
@@ -8,17 +15,9 @@ import {
   takeEvery,
   waitFor,
 } from "../index.js";
+import type { IfAny } from "../query/types.js";
 import { createStore, updateStore } from "../store/index.js";
 import { describe, expect, test } from "../test.js";
-
-import type {
-  CreateAction,
-  CreateActionWithPayload,
-  Next,
-  Operation,
-  ThunkCtx,
-} from "../index.js";
-import type { IfAny } from "../query/types.js";
 
 interface RoboCtx<D = Record<string, unknown>, P = any> extends ThunkCtx<P> {
   url: string;
@@ -662,9 +661,9 @@ describe(".manage", () => {
       try {
         yield* provide({
           get guess() {
-            const random = Math.floor(Math.random() * 100);
-            if (cumulative !== null) cumulative += random;
-            return random;
+            const guess = Math.floor(Math.random() * 100) + 1;
+            if (cumulative !== null) cumulative += guess;
+            return guess;
           },
           get cumulative() {
             return cumulative;
@@ -681,11 +680,11 @@ describe(".manage", () => {
 
     const thunk = createThunks<RoboCtx>();
     thunk.use(thunk.routes());
-    const TestContext = thunk.manage("test:context", guessAge());
+    thunk.manage("test:context", guessAge());
     const store = createStore({ initialState: {} });
     store.run(thunk.register);
     let acc = "";
-    const action = thunk.create("/users", function* (payload, next) {
+    const action = thunk.create("/users", function* (_payload, next) {
       acc += "b";
       next();
     });
@@ -703,7 +702,7 @@ describe(".manage", () => {
     const store = createStore({ initialState: {} });
     store.run(thunk.register);
     let acc = "";
-    const action = thunk.create("/users", function* (payload, next) {
+    const action = thunk.create("/users", function* (_payload, next) {
       const c = yield* TestContext.expect();
       if (c) acc += "b";
       next();
@@ -713,8 +712,8 @@ describe(".manage", () => {
     expect(acc).toBe("b");
   });
 
-  test("uses resource", () => {
-    expect.assertions(2);
+  test("uses the same managed resource across dispatches", () => {
+    expect.assertions(3);
 
     const thunk = createThunks<RoboCtx>();
     thunk.use(thunk.routes());
@@ -722,16 +721,21 @@ describe(".manage", () => {
     const store = createStore({ initialState: {} });
     store.run(thunk.register);
     let guess = 0;
-    let acc = 0;
-    const action = thunk.create("/users", function* (payload, next) {
+    let cumulative: number | null = null;
+    const action = thunk.create("/users", function* (_payload, next) {
       const c = yield* TestContext.expect();
-      guess += c.guess;
-      acc += c.cumulative ?? 0;
+      guess = c.guess;
+      cumulative = c.cumulative;
       next();
     });
     store.dispatch(action());
 
     expect(guess).toBeGreaterThan(0);
-    expect(acc).toEqual(guess);
+    expect(cumulative).toBe(guess);
+
+    const firstGuess = guess;
+    store.dispatch(action());
+
+    expect(cumulative).toBe(firstGuess + guess);
   });
 });

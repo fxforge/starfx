@@ -5,25 +5,28 @@ on: [pull_request]
 permissions:
   contents: read
 
+env:
+  MISE_IDIOMATIC_VERSION_FILE_ENABLE_TOOLS: node,pnpm
+
 jobs:
   preview:
     runs-on: ubuntu-latest
     steps:
       - name: checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: get version
         id: vars
-        run: echo ::set-output name=version::$(echo ${{github.ref_name}} | sed 's/^v//')
-      - name: setup node
-        uses: actions/setup-node@v6
-        with:
-          node-version: 24.x
+        run: echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+      - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
       - name: install
-        run: npm install
+        run: pnpm install --frozen-lockfile
       - name: build
-        run: npm run build
+        run: pnpm build
         env:
           NPM_VERSION: ${{steps.vars.outputs.version}}
 
       - name: Publish Preview Versions
-        run: npx pkg-pr-new publish '.' --template './examples/*'
+        # This publishes to pkg.pr.new, not the npm registry.
+        run: pnpm dlx pkg-pr-new@0.0.95 publish --pnpm '.' --template './examples/*' # zizmor: ignore[use-trusted-publishing]

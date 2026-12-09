@@ -41,6 +41,7 @@
   flex: 0 0 250px;
   margin: 0;
   overflow-y: scroll;
+  /* biome-ignore lint/complexity/noImportantStyles: Keep the existing sidebar spacing override. */
   padding-bottom: 2rem !important;
   height: calc(100vh - 3px - 3 * var(--line-height));
 }

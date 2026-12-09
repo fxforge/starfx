@@ -1,17 +1,18 @@
 import {
-  Ok,
-  type Scope,
   createContext,
   createScope,
   createSignal,
+  Ok,
+  type Scope,
 } from "effection";
 import { enablePatches, produceWithPatches } from "immer";
-import { API_ACTION_PREFIX, ActionContext, emit } from "../action.js";
+import { ActionContext, API_ACTION_PREFIX, emit } from "../action.js";
 import { type BaseMiddleware, compose } from "../compose.js";
 import type { AnyAction, AnyState, Next } from "../types.js";
 import { StoreContext, StoreUpdateContext } from "./context.js";
 import { createRun } from "./run.js";
 import type { FxStore, Listener, StoreUpdater, UpdaterCtx } from "./types.js";
+
 const stubMsg = "This is merely a stub, not implemented";
 
 let id = 0;
@@ -120,7 +121,9 @@ export function createStore<S extends AnyState>({
 
     const [nextState, patches, _] = produceWithPatches(getState(), (draft) => {
       // TODO: check for return value inside updater
-      upds.forEach((updater) => updater(draft as any));
+      upds.forEach((updater) => {
+        updater(draft as any);
+      });
     });
     ctx.patches = patches;
 
@@ -145,7 +148,9 @@ export function createStore<S extends AnyState>({
   }
 
   function* notifyListenersMdw(_: UpdaterCtx<S>, next: Next) {
-    listeners.forEach((f) => f());
+    listeners.forEach((f) => {
+      f();
+    });
     yield* next();
   }
 

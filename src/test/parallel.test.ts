@@ -1,5 +1,5 @@
 import type { Operation, Result } from "../index.js";
-import { Err, Ok, each, parallel, run, sleep, spawn, until } from "../index.js";
+import { Err, each, Ok, parallel, run, sleep, spawn, until } from "../index.js";
 import { expect, test } from "../test.js";
 
 interface Defer<T> {

@@ -1,8 +1,8 @@
 import { type AnyOutput, any } from "./any.js";
 import {
-  type LoaderOutput,
   defaultLoader,
   defaultLoaderItem,
+  type LoaderOutput,
   loaders,
 } from "./loaders.js";
 import { type NumOutput, num } from "./num.js";
@@ -22,7 +22,6 @@ export const slice = {
    */
   loader: loaders,
 };
-export { defaultLoader, defaultLoaderItem };
 export type {
   AnyOutput,
   LoaderOutput,
@@ -31,3 +30,4 @@ export type {
   StrOutput,
   TableOutput,
 };
+export { defaultLoader, defaultLoaderItem };

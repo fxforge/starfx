@@ -1,19 +1,23 @@
 import {
-  type Operation,
-  type Signal,
-  SignalQueueFactory,
-  type Stream,
   call,
   createContext,
   createSignal,
   each,
   lift,
+  type Operation,
+  type Signal,
+  SignalQueueFactory,
+  type Stream,
   spawn,
 } from "effection";
 import { type ActionPattern, matcher } from "./matcher.js";
 import { createFilterQueue } from "./queue.js";
-import type { Action, ActionWithPayload, AnyAction } from "./types.js";
-import type { ActionFnWithPayload } from "./types.js";
+import type {
+  Action,
+  ActionFnWithPayload,
+  ActionWithPayload,
+  AnyAction,
+} from "./types.js";
 
 /**
  * Shared action signal used by `put`, `useActions`, and related helpers.

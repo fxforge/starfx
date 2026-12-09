@@ -1,4 +1,4 @@
-import { spawn, suspend } from "effection";
+import { spawn } from "effection";
 import type { AnyAction } from "../index.js";
 import { sleep, take, takeEvery, takeLatest, takeLeading } from "../index.js";
 import { createStore } from "../store/index.js";

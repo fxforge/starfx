@@ -64,3 +64,21 @@ function Example() {
   );
 }
 ```
+
+## Development
+
+See `devEngines` for expected toolchain information. From the repository root:
+
+```sh
+pnpm install --frozen-lockfile
+pnpm verify
+```
+
+`pnpm test` runs the library and example test suites. It builds
+`starfx` for the example tests, but skips lint and demo builds. Use
+`pnpm test:run` to run the library suite. `pnpm verify` runs the same checks as
+CI in one local command.
+
+The build checks that `src/query/api-types.ts` matches the generated version without
+rewriting it. Run `pnpm template` to regenerate and format the file after
+changing `api-type-template.mts`, then commit both files.

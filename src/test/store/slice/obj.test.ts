@@ -1,7 +1,6 @@
 import { configureStore, updateStore } from "../../../store/index.js";
-import { expect, test } from "../../../test.js";
-
 import { createObj } from "../../../store/slice/obj.js";
+import { expect, test } from "../../../test.js";
 
 interface ICurrentUser {
   username: string;

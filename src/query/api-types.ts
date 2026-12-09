@@ -1,9 +1,10 @@
-import type { Operation } from "effection";
-import type { Next, Payload } from "../types.js";
 /**
  * This is an auto-generated file, do not edit directly!
- * Run "yarn template" to generate this file.
+ * Run "pnpm template" to generate this file.
  */
+
+import type { Operation } from "effection";
+import type { Next, Payload } from "../types.js";
 import type { ThunksApi } from "./thunk.js";
 import type {
   ApiCtx,
@@ -27,11 +28,10 @@ export interface QueryApi<Ctx extends ApiCtx = ApiCtx> extends ThunksApi<Ctx> {
      * Options only
      */
     get(req: { supervisor?: Supervisor }): CreateAction<Ctx>;
-    get<P>(req: { supervisor?: Supervisor }): CreateActionWithPayload<
-      Omit<Ctx, "payload"> & Payload<P>,
-      P
-    >;
-    get<P extends never, ApiSuccess, ApiError = unknown>(req: {
+    get<P>(req: {
+      supervisor?: Supervisor;
+    }): CreateActionWithPayload<Omit<Ctx, "payload"> & Payload<P>, P>;
+    get<_P extends never, ApiSuccess, ApiError = unknown>(req: {
       supervisor?: Supervisor;
     }): CreateAction<
       Omit<Ctx, "json"> &
@@ -65,7 +65,7 @@ export interface QueryApi<Ctx extends ApiCtx = ApiCtx> extends ThunksApi<Ctx> {
     get<P, Gtx extends Ctx = Ctx>(
       fn: MiddlewareApiCo<Gtx>,
     ): CreateActionWithPayload<Gtx, P>;
-    get<P extends never, ApiSuccess, ApiError = unknown>(
+    get<_P extends never, ApiSuccess, ApiError = unknown>(
       fn: MiddlewareApiCo<
         Omit<Ctx, "json"> &
           FetchJson<
@@ -113,7 +113,7 @@ export interface QueryApi<Ctx extends ApiCtx = ApiCtx> extends ThunksApi<Ctx> {
       req: { supervisor?: Supervisor },
       fn: MiddlewareApiCo<Gtx>,
     ): CreateActionWithPayload<Gtx, P>;
-    get<P extends never, ApiSuccess, ApiError = unknown>(
+    get<_P extends never, ApiSuccess, ApiError = unknown>(
       req: { supervisor?: Supervisor },
       fn: MiddlewareApiCo<
         Omit<Ctx, "json"> &
@@ -148,11 +148,10 @@ export interface QueryApi<Ctx extends ApiCtx = ApiCtx> extends ThunksApi<Ctx> {
      * Options only
      */
     post(req: { supervisor?: Supervisor }): CreateAction<Ctx>;
-    post<P>(req: { supervisor?: Supervisor }): CreateActionWithPayload<
-      Omit<Ctx, "payload"> & Payload<P>,
-      P
-    >;
-    post<P extends never, ApiSuccess, ApiError = unknown>(req: {
+    post<P>(req: {
+      supervisor?: Supervisor;
+    }): CreateActionWithPayload<Omit<Ctx, "payload"> & Payload<P>, P>;
+    post<_P extends never, ApiSuccess, ApiError = unknown>(req: {
       supervisor?: Supervisor;
     }): CreateAction<
       Omit<Ctx, "json"> &
@@ -186,7 +185,7 @@ export interface QueryApi<Ctx extends ApiCtx = ApiCtx> extends ThunksApi<Ctx> {
     post<P, Gtx extends Ctx = Ctx>(
       fn: MiddlewareApiCo<Gtx>,
     ): CreateActionWithPayload<Gtx, P>;
-    post<P extends never, ApiSuccess, ApiError = unknown>(
+    post<_P extends never, ApiSuccess, ApiError = unknown>(
       fn: MiddlewareApiCo<
         Omit<Ctx, "json"> &
           FetchJson<
@@ -234,7 +233,7 @@ export interface QueryApi<Ctx extends ApiCtx = ApiCtx> extends ThunksApi<Ctx> {
       req: { supervisor?: Supervisor },
       fn: MiddlewareApiCo<Gtx>,
     ): CreateActionWithPayload<Gtx, P>;
-    post<P extends never, ApiSuccess, ApiError = unknown>(
+    post<_P extends never, ApiSuccess, ApiError = unknown>(
       req: { supervisor?: Supervisor },
       fn: MiddlewareApiCo<
         Omit<Ctx, "json"> &
@@ -269,11 +268,10 @@ export interface QueryApi<Ctx extends ApiCtx = ApiCtx> extends ThunksApi<Ctx> {
      * Options only
      */
     put(req: { supervisor?: Supervisor }): CreateAction<Ctx>;
-    put<P>(req: { supervisor?: Supervisor }): CreateActionWithPayload<
-      Omit<Ctx, "payload"> & Payload<P>,
-      P
-    >;
-    put<P extends never, ApiSuccess, ApiError = unknown>(req: {
+    put<P>(req: {
+      supervisor?: Supervisor;
+    }): CreateActionWithPayload<Omit<Ctx, "payload"> & Payload<P>, P>;
+    put<_P extends never, ApiSuccess, ApiError = unknown>(req: {
       supervisor?: Supervisor;
     }): CreateAction<
       Omit<Ctx, "json"> &
@@ -307,7 +305,7 @@ export interface QueryApi<Ctx extends ApiCtx = ApiCtx> extends ThunksApi<Ctx> {
     put<P, Gtx extends Ctx = Ctx>(
       fn: MiddlewareApiCo<Gtx>,
     ): CreateActionWithPayload<Gtx, P>;
-    put<P extends never, ApiSuccess, ApiError = unknown>(
+    put<_P extends never, ApiSuccess, ApiError = unknown>(
       fn: MiddlewareApiCo<
         Omit<Ctx, "json"> &
           FetchJson<
@@ -355,7 +353,7 @@ export interface QueryApi<Ctx extends ApiCtx = ApiCtx> extends ThunksApi<Ctx> {
       req: { supervisor?: Supervisor },
       fn: MiddlewareApiCo<Gtx>,
     ): CreateActionWithPayload<Gtx, P>;
-    put<P extends never, ApiSuccess, ApiError = unknown>(
+    put<_P extends never, ApiSuccess, ApiError = unknown>(
       req: { supervisor?: Supervisor },
       fn: MiddlewareApiCo<
         Omit<Ctx, "json"> &
@@ -390,11 +388,10 @@ export interface QueryApi<Ctx extends ApiCtx = ApiCtx> extends ThunksApi<Ctx> {
      * Options only
      */
     patch(req: { supervisor?: Supervisor }): CreateAction<Ctx>;
-    patch<P>(req: { supervisor?: Supervisor }): CreateActionWithPayload<
-      Omit<Ctx, "payload"> & Payload<P>,
-      P
-    >;
-    patch<P extends never, ApiSuccess, ApiError = unknown>(req: {
+    patch<P>(req: {
+      supervisor?: Supervisor;
+    }): CreateActionWithPayload<Omit<Ctx, "payload"> & Payload<P>, P>;
+    patch<_P extends never, ApiSuccess, ApiError = unknown>(req: {
       supervisor?: Supervisor;
     }): CreateAction<
       Omit<Ctx, "json"> &
@@ -428,7 +425,7 @@ export interface QueryApi<Ctx extends ApiCtx = ApiCtx> extends ThunksApi<Ctx> {
     patch<P, Gtx extends Ctx = Ctx>(
       fn: MiddlewareApiCo<Gtx>,
     ): CreateActionWithPayload<Gtx, P>;
-    patch<P extends never, ApiSuccess, ApiError = unknown>(
+    patch<_P extends never, ApiSuccess, ApiError = unknown>(
       fn: MiddlewareApiCo<
         Omit<Ctx, "json"> &
           FetchJson<
@@ -476,7 +473,7 @@ export interface QueryApi<Ctx extends ApiCtx = ApiCtx> extends ThunksApi<Ctx> {
       req: { supervisor?: Supervisor },
       fn: MiddlewareApiCo<Gtx>,
     ): CreateActionWithPayload<Gtx, P>;
-    patch<P extends never, ApiSuccess, ApiError = unknown>(
+    patch<_P extends never, ApiSuccess, ApiError = unknown>(
       req: { supervisor?: Supervisor },
       fn: MiddlewareApiCo<
         Omit<Ctx, "json"> &
@@ -511,11 +508,10 @@ export interface QueryApi<Ctx extends ApiCtx = ApiCtx> extends ThunksApi<Ctx> {
      * Options only
      */
     delete(req: { supervisor?: Supervisor }): CreateAction<Ctx>;
-    delete<P>(req: { supervisor?: Supervisor }): CreateActionWithPayload<
-      Omit<Ctx, "payload"> & Payload<P>,
-      P
-    >;
-    delete<P extends never, ApiSuccess, ApiError = unknown>(req: {
+    delete<P>(req: {
+      supervisor?: Supervisor;
+    }): CreateActionWithPayload<Omit<Ctx, "payload"> & Payload<P>, P>;
+    delete<_P extends never, ApiSuccess, ApiError = unknown>(req: {
       supervisor?: Supervisor;
     }): CreateAction<
       Omit<Ctx, "json"> &
@@ -549,7 +545,7 @@ export interface QueryApi<Ctx extends ApiCtx = ApiCtx> extends ThunksApi<Ctx> {
     delete<P, Gtx extends Ctx = Ctx>(
       fn: MiddlewareApiCo<Gtx>,
     ): CreateActionWithPayload<Gtx, P>;
-    delete<P extends never, ApiSuccess, ApiError = unknown>(
+    delete<_P extends never, ApiSuccess, ApiError = unknown>(
       fn: MiddlewareApiCo<
         Omit<Ctx, "json"> &
           FetchJson<
@@ -597,7 +593,7 @@ export interface QueryApi<Ctx extends ApiCtx = ApiCtx> extends ThunksApi<Ctx> {
       req: { supervisor?: Supervisor },
       fn: MiddlewareApiCo<Gtx>,
     ): CreateActionWithPayload<Gtx, P>;
-    delete<P extends never, ApiSuccess, ApiError = unknown>(
+    delete<_P extends never, ApiSuccess, ApiError = unknown>(
       req: { supervisor?: Supervisor },
       fn: MiddlewareApiCo<
         Omit<Ctx, "json"> &
@@ -632,11 +628,10 @@ export interface QueryApi<Ctx extends ApiCtx = ApiCtx> extends ThunksApi<Ctx> {
      * Options only
      */
     options(req: { supervisor?: Supervisor }): CreateAction<Ctx>;
-    options<P>(req: { supervisor?: Supervisor }): CreateActionWithPayload<
-      Omit<Ctx, "payload"> & Payload<P>,
-      P
-    >;
-    options<P extends never, ApiSuccess, ApiError = unknown>(req: {
+    options<P>(req: {
+      supervisor?: Supervisor;
+    }): CreateActionWithPayload<Omit<Ctx, "payload"> & Payload<P>, P>;
+    options<_P extends never, ApiSuccess, ApiError = unknown>(req: {
       supervisor?: Supervisor;
     }): CreateAction<
       Omit<Ctx, "json"> &
@@ -670,7 +665,7 @@ export interface QueryApi<Ctx extends ApiCtx = ApiCtx> extends ThunksApi<Ctx> {
     options<P, Gtx extends Ctx = Ctx>(
       fn: MiddlewareApiCo<Gtx>,
     ): CreateActionWithPayload<Gtx, P>;
-    options<P extends never, ApiSuccess, ApiError = unknown>(
+    options<_P extends never, ApiSuccess, ApiError = unknown>(
       fn: MiddlewareApiCo<
         Omit<Ctx, "json"> &
           FetchJson<
@@ -718,7 +713,7 @@ export interface QueryApi<Ctx extends ApiCtx = ApiCtx> extends ThunksApi<Ctx> {
       req: { supervisor?: Supervisor },
       fn: MiddlewareApiCo<Gtx>,
     ): CreateActionWithPayload<Gtx, P>;
-    options<P extends never, ApiSuccess, ApiError = unknown>(
+    options<_P extends never, ApiSuccess, ApiError = unknown>(
       req: { supervisor?: Supervisor },
       fn: MiddlewareApiCo<
         Omit<Ctx, "json"> &
@@ -753,11 +748,10 @@ export interface QueryApi<Ctx extends ApiCtx = ApiCtx> extends ThunksApi<Ctx> {
      * Options only
      */
     head(req: { supervisor?: Supervisor }): CreateAction<Ctx>;
-    head<P>(req: { supervisor?: Supervisor }): CreateActionWithPayload<
-      Omit<Ctx, "payload"> & Payload<P>,
-      P
-    >;
-    head<P extends never, ApiSuccess, ApiError = unknown>(req: {
+    head<P>(req: {
+      supervisor?: Supervisor;
+    }): CreateActionWithPayload<Omit<Ctx, "payload"> & Payload<P>, P>;
+    head<_P extends never, ApiSuccess, ApiError = unknown>(req: {
       supervisor?: Supervisor;
     }): CreateAction<
       Omit<Ctx, "json"> &
@@ -791,7 +785,7 @@ export interface QueryApi<Ctx extends ApiCtx = ApiCtx> extends ThunksApi<Ctx> {
     head<P, Gtx extends Ctx = Ctx>(
       fn: MiddlewareApiCo<Gtx>,
     ): CreateActionWithPayload<Gtx, P>;
-    head<P extends never, ApiSuccess, ApiError = unknown>(
+    head<_P extends never, ApiSuccess, ApiError = unknown>(
       fn: MiddlewareApiCo<
         Omit<Ctx, "json"> &
           FetchJson<
@@ -839,7 +833,7 @@ export interface QueryApi<Ctx extends ApiCtx = ApiCtx> extends ThunksApi<Ctx> {
       req: { supervisor?: Supervisor },
       fn: MiddlewareApiCo<Gtx>,
     ): CreateActionWithPayload<Gtx, P>;
-    head<P extends never, ApiSuccess, ApiError = unknown>(
+    head<_P extends never, ApiSuccess, ApiError = unknown>(
       req: { supervisor?: Supervisor },
       fn: MiddlewareApiCo<
         Omit<Ctx, "json"> &
@@ -874,11 +868,10 @@ export interface QueryApi<Ctx extends ApiCtx = ApiCtx> extends ThunksApi<Ctx> {
      * Options only
      */
     connect(req: { supervisor?: Supervisor }): CreateAction<Ctx>;
-    connect<P>(req: { supervisor?: Supervisor }): CreateActionWithPayload<
-      Omit<Ctx, "payload"> & Payload<P>,
-      P
-    >;
-    connect<P extends never, ApiSuccess, ApiError = unknown>(req: {
+    connect<P>(req: {
+      supervisor?: Supervisor;
+    }): CreateActionWithPayload<Omit<Ctx, "payload"> & Payload<P>, P>;
+    connect<_P extends never, ApiSuccess, ApiError = unknown>(req: {
       supervisor?: Supervisor;
     }): CreateAction<
       Omit<Ctx, "json"> &
@@ -912,7 +905,7 @@ export interface QueryApi<Ctx extends ApiCtx = ApiCtx> extends ThunksApi<Ctx> {
     connect<P, Gtx extends Ctx = Ctx>(
       fn: MiddlewareApiCo<Gtx>,
     ): CreateActionWithPayload<Gtx, P>;
-    connect<P extends never, ApiSuccess, ApiError = unknown>(
+    connect<_P extends never, ApiSuccess, ApiError = unknown>(
       fn: MiddlewareApiCo<
         Omit<Ctx, "json"> &
           FetchJson<
@@ -960,7 +953,7 @@ export interface QueryApi<Ctx extends ApiCtx = ApiCtx> extends ThunksApi<Ctx> {
       req: { supervisor?: Supervisor },
       fn: MiddlewareApiCo<Gtx>,
     ): CreateActionWithPayload<Gtx, P>;
-    connect<P extends never, ApiSuccess, ApiError = unknown>(
+    connect<_P extends never, ApiSuccess, ApiError = unknown>(
       req: { supervisor?: Supervisor },
       fn: MiddlewareApiCo<
         Omit<Ctx, "json"> &
@@ -995,11 +988,10 @@ export interface QueryApi<Ctx extends ApiCtx = ApiCtx> extends ThunksApi<Ctx> {
      * Options only
      */
     trace(req: { supervisor?: Supervisor }): CreateAction<Ctx>;
-    trace<P>(req: { supervisor?: Supervisor }): CreateActionWithPayload<
-      Omit<Ctx, "payload"> & Payload<P>,
-      P
-    >;
-    trace<P extends never, ApiSuccess, ApiError = unknown>(req: {
+    trace<P>(req: {
+      supervisor?: Supervisor;
+    }): CreateActionWithPayload<Omit<Ctx, "payload"> & Payload<P>, P>;
+    trace<_P extends never, ApiSuccess, ApiError = unknown>(req: {
       supervisor?: Supervisor;
     }): CreateAction<
       Omit<Ctx, "json"> &
@@ -1033,7 +1025,7 @@ export interface QueryApi<Ctx extends ApiCtx = ApiCtx> extends ThunksApi<Ctx> {
     trace<P, Gtx extends Ctx = Ctx>(
       fn: MiddlewareApiCo<Gtx>,
     ): CreateActionWithPayload<Gtx, P>;
-    trace<P extends never, ApiSuccess, ApiError = unknown>(
+    trace<_P extends never, ApiSuccess, ApiError = unknown>(
       fn: MiddlewareApiCo<
         Omit<Ctx, "json"> &
           FetchJson<
@@ -1081,7 +1073,7 @@ export interface QueryApi<Ctx extends ApiCtx = ApiCtx> extends ThunksApi<Ctx> {
       req: { supervisor?: Supervisor },
       fn: MiddlewareApiCo<Gtx>,
     ): CreateActionWithPayload<Gtx, P>;
-    trace<P extends never, ApiSuccess, ApiError = unknown>(
+    trace<_P extends never, ApiSuccess, ApiError = unknown>(
       req: { supervisor?: Supervisor },
       fn: MiddlewareApiCo<
         Omit<Ctx, "json"> &
@@ -1120,7 +1112,7 @@ export interface QueryApi<Ctx extends ApiCtx = ApiCtx> extends ThunksApi<Ctx> {
   get<P>(
     name: ApiName,
   ): CreateActionWithPayload<Omit<Ctx, "payload"> & Payload<P>, P>;
-  get<P extends never, ApiSuccess, ApiError = unknown>(
+  get<_P extends never, ApiSuccess, ApiError = unknown>(
     name: ApiName,
   ): CreateAction<
     Omit<Ctx, "json"> &
@@ -1155,7 +1147,7 @@ export interface QueryApi<Ctx extends ApiCtx = ApiCtx> extends ThunksApi<Ctx> {
     name: ApiName,
     req: { supervisor?: Supervisor },
   ): CreateActionWithPayload<Gtx, P>;
-  get<P extends never, ApiSuccess, ApiError = unknown>(
+  get<_P extends never, ApiSuccess, ApiError = unknown>(
     name: ApiName,
     req: { supervisor?: Supervisor },
   ): CreateAction<
@@ -1196,7 +1188,7 @@ export interface QueryApi<Ctx extends ApiCtx = ApiCtx> extends ThunksApi<Ctx> {
     name: ApiName,
     fn: MiddlewareApiCo<Gtx>,
   ): CreateActionWithPayload<Gtx, P>;
-  get<P extends never, ApiSuccess, ApiError = unknown>(
+  get<_P extends never, ApiSuccess, ApiError = unknown>(
     name: ApiName,
     fn: MiddlewareApiCo<
       Omit<Ctx, "json"> &
@@ -1257,7 +1249,7 @@ export interface QueryApi<Ctx extends ApiCtx = ApiCtx> extends ThunksApi<Ctx> {
     req: { supervisor?: Supervisor },
     fn: MiddlewareApiCo<Gtx>,
   ): CreateActionWithPayload<Gtx, P>;
-  get<P extends never, ApiSuccess, ApiError = unknown>(
+  get<_P extends never, ApiSuccess, ApiError = unknown>(
     name: ApiName,
     req: { supervisor?: Supervisor },
     fn: MiddlewareApiCo<
@@ -1304,7 +1296,7 @@ export interface QueryApi<Ctx extends ApiCtx = ApiCtx> extends ThunksApi<Ctx> {
   post<P>(
     name: ApiName,
   ): CreateActionWithPayload<Omit<Ctx, "payload"> & Payload<P>, P>;
-  post<P extends never, ApiSuccess, ApiError = unknown>(
+  post<_P extends never, ApiSuccess, ApiError = unknown>(
     name: ApiName,
   ): CreateAction<
     Omit<Ctx, "json"> &
@@ -1339,7 +1331,7 @@ export interface QueryApi<Ctx extends ApiCtx = ApiCtx> extends ThunksApi<Ctx> {
     name: ApiName,
     req: { supervisor?: Supervisor },
   ): CreateActionWithPayload<Gtx, P>;
-  post<P extends never, ApiSuccess, ApiError = unknown>(
+  post<_P extends never, ApiSuccess, ApiError = unknown>(
     name: ApiName,
     req: { supervisor?: Supervisor },
   ): CreateAction<
@@ -1380,7 +1372,7 @@ export interface QueryApi<Ctx extends ApiCtx = ApiCtx> extends ThunksApi<Ctx> {
     name: ApiName,
     fn: MiddlewareApiCo<Gtx>,
   ): CreateActionWithPayload<Gtx, P>;
-  post<P extends never, ApiSuccess, ApiError = unknown>(
+  post<_P extends never, ApiSuccess, ApiError = unknown>(
     name: ApiName,
     fn: MiddlewareApiCo<
       Omit<Ctx, "json"> &
@@ -1441,7 +1433,7 @@ export interface QueryApi<Ctx extends ApiCtx = ApiCtx> extends ThunksApi<Ctx> {
     req: { supervisor?: Supervisor },
     fn: MiddlewareApiCo<Gtx>,
   ): CreateActionWithPayload<Gtx, P>;
-  post<P extends never, ApiSuccess, ApiError = unknown>(
+  post<_P extends never, ApiSuccess, ApiError = unknown>(
     name: ApiName,
     req: { supervisor?: Supervisor },
     fn: MiddlewareApiCo<
@@ -1488,7 +1480,7 @@ export interface QueryApi<Ctx extends ApiCtx = ApiCtx> extends ThunksApi<Ctx> {
   put<P>(
     name: ApiName,
   ): CreateActionWithPayload<Omit<Ctx, "payload"> & Payload<P>, P>;
-  put<P extends never, ApiSuccess, ApiError = unknown>(
+  put<_P extends never, ApiSuccess, ApiError = unknown>(
     name: ApiName,
   ): CreateAction<
     Omit<Ctx, "json"> &
@@ -1523,7 +1515,7 @@ export interface QueryApi<Ctx extends ApiCtx = ApiCtx> extends ThunksApi<Ctx> {
     name: ApiName,
     req: { supervisor?: Supervisor },
   ): CreateActionWithPayload<Gtx, P>;
-  put<P extends never, ApiSuccess, ApiError = unknown>(
+  put<_P extends never, ApiSuccess, ApiError = unknown>(
     name: ApiName,
     req: { supervisor?: Supervisor },
   ): CreateAction<
@@ -1564,7 +1556,7 @@ export interface QueryApi<Ctx extends ApiCtx = ApiCtx> extends ThunksApi<Ctx> {
     name: ApiName,
     fn: MiddlewareApiCo<Gtx>,
   ): CreateActionWithPayload<Gtx, P>;
-  put<P extends never, ApiSuccess, ApiError = unknown>(
+  put<_P extends never, ApiSuccess, ApiError = unknown>(
     name: ApiName,
     fn: MiddlewareApiCo<
       Omit<Ctx, "json"> &
@@ -1625,7 +1617,7 @@ export interface QueryApi<Ctx extends ApiCtx = ApiCtx> extends ThunksApi<Ctx> {
     req: { supervisor?: Supervisor },
     fn: MiddlewareApiCo<Gtx>,
   ): CreateActionWithPayload<Gtx, P>;
-  put<P extends never, ApiSuccess, ApiError = unknown>(
+  put<_P extends never, ApiSuccess, ApiError = unknown>(
     name: ApiName,
     req: { supervisor?: Supervisor },
     fn: MiddlewareApiCo<
@@ -1672,7 +1664,7 @@ export interface QueryApi<Ctx extends ApiCtx = ApiCtx> extends ThunksApi<Ctx> {
   patch<P>(
     name: ApiName,
   ): CreateActionWithPayload<Omit<Ctx, "payload"> & Payload<P>, P>;
-  patch<P extends never, ApiSuccess, ApiError = unknown>(
+  patch<_P extends never, ApiSuccess, ApiError = unknown>(
     name: ApiName,
   ): CreateAction<
     Omit<Ctx, "json"> &
@@ -1707,7 +1699,7 @@ export interface QueryApi<Ctx extends ApiCtx = ApiCtx> extends ThunksApi<Ctx> {
     name: ApiName,
     req: { supervisor?: Supervisor },
   ): CreateActionWithPayload<Gtx, P>;
-  patch<P extends never, ApiSuccess, ApiError = unknown>(
+  patch<_P extends never, ApiSuccess, ApiError = unknown>(
     name: ApiName,
     req: { supervisor?: Supervisor },
   ): CreateAction<
@@ -1748,7 +1740,7 @@ export interface QueryApi<Ctx extends ApiCtx = ApiCtx> extends ThunksApi<Ctx> {
     name: ApiName,
     fn: MiddlewareApiCo<Gtx>,
   ): CreateActionWithPayload<Gtx, P>;
-  patch<P extends never, ApiSuccess, ApiError = unknown>(
+  patch<_P extends never, ApiSuccess, ApiError = unknown>(
     name: ApiName,
     fn: MiddlewareApiCo<
       Omit<Ctx, "json"> &
@@ -1809,7 +1801,7 @@ export interface QueryApi<Ctx extends ApiCtx = ApiCtx> extends ThunksApi<Ctx> {
     req: { supervisor?: Supervisor },
     fn: MiddlewareApiCo<Gtx>,
   ): CreateActionWithPayload<Gtx, P>;
-  patch<P extends never, ApiSuccess, ApiError = unknown>(
+  patch<_P extends never, ApiSuccess, ApiError = unknown>(
     name: ApiName,
     req: { supervisor?: Supervisor },
     fn: MiddlewareApiCo<
@@ -1856,7 +1848,7 @@ export interface QueryApi<Ctx extends ApiCtx = ApiCtx> extends ThunksApi<Ctx> {
   delete<P>(
     name: ApiName,
   ): CreateActionWithPayload<Omit<Ctx, "payload"> & Payload<P>, P>;
-  delete<P extends never, ApiSuccess, ApiError = unknown>(
+  delete<_P extends never, ApiSuccess, ApiError = unknown>(
     name: ApiName,
   ): CreateAction<
     Omit<Ctx, "json"> &
@@ -1891,7 +1883,7 @@ export interface QueryApi<Ctx extends ApiCtx = ApiCtx> extends ThunksApi<Ctx> {
     name: ApiName,
     req: { supervisor?: Supervisor },
   ): CreateActionWithPayload<Gtx, P>;
-  delete<P extends never, ApiSuccess, ApiError = unknown>(
+  delete<_P extends never, ApiSuccess, ApiError = unknown>(
     name: ApiName,
     req: { supervisor?: Supervisor },
   ): CreateAction<
@@ -1932,7 +1924,7 @@ export interface QueryApi<Ctx extends ApiCtx = ApiCtx> extends ThunksApi<Ctx> {
     name: ApiName,
     fn: MiddlewareApiCo<Gtx>,
   ): CreateActionWithPayload<Gtx, P>;
-  delete<P extends never, ApiSuccess, ApiError = unknown>(
+  delete<_P extends never, ApiSuccess, ApiError = unknown>(
     name: ApiName,
     fn: MiddlewareApiCo<
       Omit<Ctx, "json"> &
@@ -1993,7 +1985,7 @@ export interface QueryApi<Ctx extends ApiCtx = ApiCtx> extends ThunksApi<Ctx> {
     req: { supervisor?: Supervisor },
     fn: MiddlewareApiCo<Gtx>,
   ): CreateActionWithPayload<Gtx, P>;
-  delete<P extends never, ApiSuccess, ApiError = unknown>(
+  delete<_P extends never, ApiSuccess, ApiError = unknown>(
     name: ApiName,
     req: { supervisor?: Supervisor },
     fn: MiddlewareApiCo<
@@ -2040,7 +2032,7 @@ export interface QueryApi<Ctx extends ApiCtx = ApiCtx> extends ThunksApi<Ctx> {
   options<P>(
     name: ApiName,
   ): CreateActionWithPayload<Omit<Ctx, "payload"> & Payload<P>, P>;
-  options<P extends never, ApiSuccess, ApiError = unknown>(
+  options<_P extends never, ApiSuccess, ApiError = unknown>(
     name: ApiName,
   ): CreateAction<
     Omit<Ctx, "json"> &
@@ -2075,7 +2067,7 @@ export interface QueryApi<Ctx extends ApiCtx = ApiCtx> extends ThunksApi<Ctx> {
     name: ApiName,
     req: { supervisor?: Supervisor },
   ): CreateActionWithPayload<Gtx, P>;
-  options<P extends never, ApiSuccess, ApiError = unknown>(
+  options<_P extends never, ApiSuccess, ApiError = unknown>(
     name: ApiName,
     req: { supervisor?: Supervisor },
   ): CreateAction<
@@ -2116,7 +2108,7 @@ export interface QueryApi<Ctx extends ApiCtx = ApiCtx> extends ThunksApi<Ctx> {
     name: ApiName,
     fn: MiddlewareApiCo<Gtx>,
   ): CreateActionWithPayload<Gtx, P>;
-  options<P extends never, ApiSuccess, ApiError = unknown>(
+  options<_P extends never, ApiSuccess, ApiError = unknown>(
     name: ApiName,
     fn: MiddlewareApiCo<
       Omit<Ctx, "json"> &
@@ -2177,7 +2169,7 @@ export interface QueryApi<Ctx extends ApiCtx = ApiCtx> extends ThunksApi<Ctx> {
     req: { supervisor?: Supervisor },
     fn: MiddlewareApiCo<Gtx>,
   ): CreateActionWithPayload<Gtx, P>;
-  options<P extends never, ApiSuccess, ApiError = unknown>(
+  options<_P extends never, ApiSuccess, ApiError = unknown>(
     name: ApiName,
     req: { supervisor?: Supervisor },
     fn: MiddlewareApiCo<
@@ -2224,7 +2216,7 @@ export interface QueryApi<Ctx extends ApiCtx = ApiCtx> extends ThunksApi<Ctx> {
   head<P>(
     name: ApiName,
   ): CreateActionWithPayload<Omit<Ctx, "payload"> & Payload<P>, P>;
-  head<P extends never, ApiSuccess, ApiError = unknown>(
+  head<_P extends never, ApiSuccess, ApiError = unknown>(
     name: ApiName,
   ): CreateAction<
     Omit<Ctx, "json"> &
@@ -2259,7 +2251,7 @@ export interface QueryApi<Ctx extends ApiCtx = ApiCtx> extends ThunksApi<Ctx> {
     name: ApiName,
     req: { supervisor?: Supervisor },
   ): CreateActionWithPayload<Gtx, P>;
-  head<P extends never, ApiSuccess, ApiError = unknown>(
+  head<_P extends never, ApiSuccess, ApiError = unknown>(
     name: ApiName,
     req: { supervisor?: Supervisor },
   ): CreateAction<
@@ -2300,7 +2292,7 @@ export interface QueryApi<Ctx extends ApiCtx = ApiCtx> extends ThunksApi<Ctx> {
     name: ApiName,
     fn: MiddlewareApiCo<Gtx>,
   ): CreateActionWithPayload<Gtx, P>;
-  head<P extends never, ApiSuccess, ApiError = unknown>(
+  head<_P extends never, ApiSuccess, ApiError = unknown>(
     name: ApiName,
     fn: MiddlewareApiCo<
       Omit<Ctx, "json"> &
@@ -2361,7 +2353,7 @@ export interface QueryApi<Ctx extends ApiCtx = ApiCtx> extends ThunksApi<Ctx> {
     req: { supervisor?: Supervisor },
     fn: MiddlewareApiCo<Gtx>,
   ): CreateActionWithPayload<Gtx, P>;
-  head<P extends never, ApiSuccess, ApiError = unknown>(
+  head<_P extends never, ApiSuccess, ApiError = unknown>(
     name: ApiName,
     req: { supervisor?: Supervisor },
     fn: MiddlewareApiCo<
@@ -2408,7 +2400,7 @@ export interface QueryApi<Ctx extends ApiCtx = ApiCtx> extends ThunksApi<Ctx> {
   connect<P>(
     name: ApiName,
   ): CreateActionWithPayload<Omit<Ctx, "payload"> & Payload<P>, P>;
-  connect<P extends never, ApiSuccess, ApiError = unknown>(
+  connect<_P extends never, ApiSuccess, ApiError = unknown>(
     name: ApiName,
   ): CreateAction<
     Omit<Ctx, "json"> &
@@ -2443,7 +2435,7 @@ export interface QueryApi<Ctx extends ApiCtx = ApiCtx> extends ThunksApi<Ctx> {
     name: ApiName,
     req: { supervisor?: Supervisor },
   ): CreateActionWithPayload<Gtx, P>;
-  connect<P extends never, ApiSuccess, ApiError = unknown>(
+  connect<_P extends never, ApiSuccess, ApiError = unknown>(
     name: ApiName,
     req: { supervisor?: Supervisor },
   ): CreateAction<
@@ -2484,7 +2476,7 @@ export interface QueryApi<Ctx extends ApiCtx = ApiCtx> extends ThunksApi<Ctx> {
     name: ApiName,
     fn: MiddlewareApiCo<Gtx>,
   ): CreateActionWithPayload<Gtx, P>;
-  connect<P extends never, ApiSuccess, ApiError = unknown>(
+  connect<_P extends never, ApiSuccess, ApiError = unknown>(
     name: ApiName,
     fn: MiddlewareApiCo<
       Omit<Ctx, "json"> &
@@ -2545,7 +2537,7 @@ export interface QueryApi<Ctx extends ApiCtx = ApiCtx> extends ThunksApi<Ctx> {
     req: { supervisor?: Supervisor },
     fn: MiddlewareApiCo<Gtx>,
   ): CreateActionWithPayload<Gtx, P>;
-  connect<P extends never, ApiSuccess, ApiError = unknown>(
+  connect<_P extends never, ApiSuccess, ApiError = unknown>(
     name: ApiName,
     req: { supervisor?: Supervisor },
     fn: MiddlewareApiCo<
@@ -2592,7 +2584,7 @@ export interface QueryApi<Ctx extends ApiCtx = ApiCtx> extends ThunksApi<Ctx> {
   trace<P>(
     name: ApiName,
   ): CreateActionWithPayload<Omit<Ctx, "payload"> & Payload<P>, P>;
-  trace<P extends never, ApiSuccess, ApiError = unknown>(
+  trace<_P extends never, ApiSuccess, ApiError = unknown>(
     name: ApiName,
   ): CreateAction<
     Omit<Ctx, "json"> &
@@ -2627,7 +2619,7 @@ export interface QueryApi<Ctx extends ApiCtx = ApiCtx> extends ThunksApi<Ctx> {
     name: ApiName,
     req: { supervisor?: Supervisor },
   ): CreateActionWithPayload<Gtx, P>;
-  trace<P extends never, ApiSuccess, ApiError = unknown>(
+  trace<_P extends never, ApiSuccess, ApiError = unknown>(
     name: ApiName,
     req: { supervisor?: Supervisor },
   ): CreateAction<
@@ -2668,7 +2660,7 @@ export interface QueryApi<Ctx extends ApiCtx = ApiCtx> extends ThunksApi<Ctx> {
     name: ApiName,
     fn: MiddlewareApiCo<Gtx>,
   ): CreateActionWithPayload<Gtx, P>;
-  trace<P extends never, ApiSuccess, ApiError = unknown>(
+  trace<_P extends never, ApiSuccess, ApiError = unknown>(
     name: ApiName,
     fn: MiddlewareApiCo<
       Omit<Ctx, "json"> &
@@ -2729,7 +2721,7 @@ export interface QueryApi<Ctx extends ApiCtx = ApiCtx> extends ThunksApi<Ctx> {
     req: { supervisor?: Supervisor },
     fn: MiddlewareApiCo<Gtx>,
   ): CreateActionWithPayload<Gtx, P>;
-  trace<P extends never, ApiSuccess, ApiError = unknown>(
+  trace<_P extends never, ApiSuccess, ApiError = unknown>(
     name: ApiName,
     req: { supervisor?: Supervisor },
     fn: MiddlewareApiCo<

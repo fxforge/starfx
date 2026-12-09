@@ -23,7 +23,7 @@ you have two `fx`: `scoped` and `safe`.
 
 ```ts
 import { safe } from "starfx";
-import { scoped, until, run } from "effection";
+import { run, scoped, until } from "starfx/effection";
 
 function* main() {
   try {

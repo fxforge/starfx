@@ -1,4 +1,4 @@
-import { Err, Ok, type Result, compose, run, safe, sleep } from "../index.js";
+import { compose, Err, Ok, type Result, run, safe } from "../index.js";
 import { expect, test } from "../test.js";
 
 test("should compose middleware", async () => {

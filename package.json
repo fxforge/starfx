@@ -3,18 +3,37 @@
   "version": "0.16.1",
   "description": "A micro-mvc framework for react apps",
   "type": "module",
-  "files": ["/dist"],
+  "files": [
+    "/dist"
+  ],
   "sideEffects": false,
   "main": "./dist/cjs/index.js",
   "types": "./dist/types/index.d.ts",
   "module": "./dist/esm/index.js",
+  "devEngines": {
+    "packageManager": {
+      "name": "pnpm",
+      "version": "12.26.0",
+      "onFail": "download"
+    },
+    "runtime": {
+      "name": "node",
+      "version": "26.14.0",
+      "onFail": "download"
+    }
+  },
   "scripts": {
-    "test": "vitest --exclude examples",
+    "test": "pnpm --filter starfx --filter tests-rtl run test:run",
+    "test:run": "vitest run --exclude 'examples/**'",
     "lint": "biome check --write",
     "fmt": "biome check --write --linter-enabled=false",
     "ci": "biome ci .",
-    "template": "tsx ./api-type-template.mts",
-    "build": "tsx ./build.mts"
+    "typecheck": "tsc --noEmit --types node",
+    "template": "node ./api-type-template.mts",
+    "template:check": "node ./api-type-template.mts --check",
+    "build": "pnpm run template:check && node ./build.mts",
+    "dev": "sh -c 'exec pnpm --fail-if-no-match --filter \"$1...\" start' --",
+    "verify": "pnpm --filter '*' run --if-present verify:checks"
   },
   "repository": {
     "type": "git",
@@ -31,23 +50,22 @@
   },
   "homepage": "https://github.com/fxforge/starfx#readme",
   "dependencies": {
-    "effection": "^4",
+    "effection": "^4.1.0",
     "immer": "^11.1.3",
     "reselect": "^5.1.1"
   },
   "devDependencies": {
-    "@biomejs/biome": "^1.9.4",
+    "@biomejs/biome": "^2.6.9",
     "@types/node": "^22.15.29",
-    "@types/react": "^19.1.6",
-    "@types/react-dom": "^19.1.5",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
     "execa": "^9.6.0",
-    "nock": "^14.0.5",
-    "react": "^19.1.0",
-    "react-dom": "^19.1.0",
-    "react-redux": "^9.1.2",
-    "tsx": "^4.19.4",
-    "typescript": "^5.8.3",
-    "vitest": "^3.2.0"
+    "nock": "^15.0.7",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "react-redux": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
   },
   "peerDependencies": {
     "react": ">=18",
@@ -74,6 +92,26 @@
       "require": {
         "types": "./dist/types/index.d.ts",
         "default": "./dist/cjs/index.js"
+      }
+    },
+    "./effection": {
+      "import": {
+        "types": "./dist/types/effection.d.ts",
+        "default": "./dist/esm/effection.js"
+      },
+      "require": {
+        "types": "./dist/types/effection.d.ts",
+        "default": "./dist/cjs/effection.js"
+      }
+    },
+    "./effection/experimental": {
+      "import": {
+        "types": "./dist/types/effection/experimental.d.ts",
+        "default": "./dist/esm/effection/experimental.js"
+      },
+      "require": {
+        "types": "./dist/types/effection/experimental.d.ts",
+        "default": "./dist/cjs/effection/experimental.js"
       }
     },
     "./react": {

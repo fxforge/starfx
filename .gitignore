@@ -8,4 +8,16 @@ npm/
 docs/public/*
 !docs/public/.gitkeep
 dist/
-src/package.json
+.parcel-cache/
+
+# Ignore artifacts from package managers this workspace doesn't use.
+.yarn/
+yarn.lock
+package-lock.json
+
+# Local environment overrides and IDE settings.
+.env.local
+.env.*.local
+.idea/
+
+*.tsbuildinfo

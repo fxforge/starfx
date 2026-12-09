@@ -1,8 +1,12 @@
-import { createApi, createSchema, mdw, slice } from "starfx";
+import { createApi, createSchema, type IdProp, mdw, slice } from "starfx";
 
-const emptyUser = { id: "", name: "" };
+interface User {
+  id: IdProp;
+  name: string;
+}
+
 export const [schema, initialState] = createSchema({
-  users: slice.table({ empty: emptyUser }),
+  users: slice.table<User>({ empty: { id: "", name: "" } }),
   cache: slice.table(),
   loaders: slice.loaders(),
 });
@@ -12,7 +16,7 @@ api.use(mdw.api({ schema }));
 api.use(api.routes());
 api.use(mdw.fetch({ baseUrl: "https://jsonplaceholder.typicode.com" }));
 
-export const fetchUsers = api.get(
+export const fetchUsers = api.get<never, User[]>(
   "/users",
   function* (ctx, next) {
     yield* next();
@@ -21,7 +25,7 @@ export const fetchUsers = api.get(
       return;
     }
 
-    const users = ctx.json.value.reduce((acc, user) => {
+    const users = ctx.json.value.reduce<Record<IdProp, User>>((acc, user) => {
       acc[user.id] = user;
       return acc;
     }, {});

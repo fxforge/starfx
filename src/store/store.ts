@@ -1,28 +1,34 @@
 import {
+  createChannel,
   createContext,
   createScope,
   createSignal,
   type Operation,
   type Scope,
+  useScope,
+  withResolvers,
 } from "effection";
-import { type Draft, enablePatches, produceWithPatches } from "immer";
 import { ActionContext, emit } from "../action.js";
-import { parallel } from "../fx/parallel.js";
-import type { AnyAction } from "../types.js";
-import { StoreContext } from "./context.js";
+import { safe } from "../fx/safe.js";
+import {
+  type InspectorAttributes,
+  setInspectorAttributes,
+} from "../inspector.js";
+import type { AnyAction, AnyState } from "../types.js";
+import { StoreContext, StoreUpdateContext } from "./context.js";
 import { createRun } from "./run.js";
+import type { Schema } from "./schema/binding.js";
 import type {
   AnyFxSchema,
   FxSchema,
-  FxStore,
   Listener,
-  MergeSchemaRegistryMaps,
+  RegistryStore,
   SchemaMap,
+  SingleSchemaStore,
   SliceFromSchema,
   StoreSchemaRegistry,
-  StoreUpdater,
 } from "./types.js";
-import { DEFAULT_SCHEMA_KEY } from "./types.js";
+import { DEFAULT_SCHEMA_KEY, draftUpdates } from "./types.js";
 
 type StoreContextValue =
   ReturnType<typeof StoreContext.expect> extends Operation<infer T> ? T : never;
@@ -43,11 +49,12 @@ function observable() {
   };
 }
 
-export interface CreateStore<O extends SchemaMap> {
+export interface CreateSchemaStore<O extends SchemaMap> {
   scope?: Scope;
   schema: FxSchema<O>;
+  inspector?: Partial<InspectorAttributes>;
   /**
-   * Long-lived startup operations to run inside the store scope.
+   * Long-lived startup operations that run alongside schema initialization.
    *
    * These tasks are lifecycle-managed by the store, but `createStore()` does
    * not guarantee that arbitrary custom tasks have reached a caller-defined
@@ -61,14 +68,11 @@ export interface CreateStore<O extends SchemaMap> {
 export interface CreateStoreMulti<TSchemas extends StoreSchemaRegistry> {
   scope?: Scope;
   schema: TSchemas;
+  inspector?: Partial<InspectorAttributes>;
   tasks?: (() => Operation<void>)[];
 }
 
 export const IdContext = createContext("starfx:id", 0);
-export const ListenersContext = createContext<Set<Listener>>(
-  "starfx:store:listeners",
-  new Set<Listener>(),
-);
 
 /**
  * Creates a new FxStore instance for managing application state.
@@ -79,8 +83,7 @@ export const ListenersContext = createContext<Set<Listener>>(
  * executing operations within the store's scope.
  *
  * Unlike traditional Redux stores, this store does not use reducers. Instead,
- * state updates are performed with immer-based updater functions that mutate
- * draft state.
+ * schemas own writes. The store publishes their snapshots and dispatches actions.
  *
  * @typeParam O - Slice factory map used to build schema/state shape.
  * @param options - Store configuration object.
@@ -88,8 +91,7 @@ export const ListenersContext = createContext<Set<Listener>>(
  * @param options.schema - Single schema or a keyed schema registry whose
  * `default` entry defines `store.schema`.
  * @param options.tasks - Long-lived startup operations to run in the
- * store scope. Arbitrary custom tasks are started with the store, but they are
- * not awaited to a caller-defined ready state.
+ * store scope alongside schema initialization.
  * @returns A fully configured store instance.
  *
  * @example
@@ -103,54 +105,69 @@ export const ListenersContext = createContext<Set<Listener>>(
  * const store = createStore({ schema });
  * ```
  */
-export function createStore<O extends SchemaMap>(
-  options: CreateStore<O>,
-): FxStore<O>;
+export function createStore<T extends Schema>(options: {
+  schema: T;
+  scope?: Scope;
+  inspector?: Partial<InspectorAttributes>;
+  tasks?: (() => Operation<void>)[];
+}): SingleSchemaStore<T>;
 export function createStore<const TSchemas extends StoreSchemaRegistry>(
   options: CreateStoreMulti<TSchemas>,
-): FxStore<MergeSchemaRegistryMaps<TSchemas>, TSchemas>;
-export function createStore({
-  scope: initScope,
-  schema: schemaInput,
-  tasks = [],
-}: CreateStore<SchemaMap> | CreateStoreMulti<StoreSchemaRegistry>): FxStore<
-  SchemaMap,
-  StoreSchemaRegistry<FxSchema<SchemaMap>>
-> {
-  if (!schemaInput) {
-    throw new Error("At least one schema must be provided.");
-  }
-
-  if (!isFxSchema(schemaInput) && !isSchemaRegistry(schemaInput)) {
+): RegistryStore<TSchemas>;
+export function createStore(options: {
+  scope?: Scope;
+  schema: Schema | StoreSchemaRegistry;
+  inspector?: Partial<InspectorAttributes>;
+  tasks?: (() => Operation<void>)[];
+}): unknown {
+  const {
+    scope: initScope,
+    schema: schemaInput,
+    inspector = {},
+    tasks = [],
+  } = options;
+  if (!schemaInput) throw new Error("At least one schema must be provided.");
+  const isRegistry = !isSchema(schemaInput);
+  const schemasMap = isRegistry
+    ? schemaInput
+    : { [DEFAULT_SCHEMA_KEY]: schemaInput };
+  const baseSchema = schemasMap[DEFAULT_SCHEMA_KEY];
+  const entries = Object.entries(schemasMap);
+  if (!entries.some(([key]) => key === DEFAULT_SCHEMA_KEY)) {
     throw new Error("A schema registry must include `default`");
   }
+  const seen = new Set<string>();
+  for (const [key, schema] of entries) {
+    if (!isSchema(schema)) throw new Error(`Invalid schema: ${key}`);
+    if (seen.has(schema.snapshotSlot.name))
+      throw new Error("Use a distinct schema for each namespace.");
+    seen.add(schema.snapshotSlot.name);
+  }
 
-  const schemasMap: StoreSchemaRegistry<FxSchema<SchemaMap>> = isSchemaRegistry(
-    schemaInput,
-  )
-    ? (schemaInput as StoreSchemaRegistry<FxSchema<SchemaMap>>)
-    : { [DEFAULT_SCHEMA_KEY]: schemaInput as FxSchema<SchemaMap> };
-  const schemas = Object.values(schemasMap);
-  const baseSchema = schemasMap[DEFAULT_SCHEMA_KEY];
-
-  const [scope] = initScope ? [initScope] : createScope();
+  const scope = initScope ?? createScope();
 
   const listeners = new Set<Listener>();
-  scope.set(ListenersContext, listeners);
 
   const signal = createSignal<AnyAction, void>();
   scope.set(ActionContext, signal);
-  scope.set(IdContext, id++);
+  scope.set(StoreUpdateContext, createChannel<void, void>());
+  const storeId = id++;
+  scope.set(IdContext, storeId);
+  setInspectorAttributes(scope, {
+    name: "StarFX Store",
+    kind: "store",
+    storeId,
+    ...inspector,
+  });
 
-  enablePatches();
-  // Build initial state from all schemas
-  const initialState = schemas.reduce(
-    (acc, schema) => {
-      return Object.assign(acc, schema.initialState);
-    },
-    {} as SliceFromSchema<SchemaMap>,
-  );
+  const initialState: AnyState = isRegistry
+    ? Object.fromEntries(
+        entries.map(([key, schema]) => [key, schema.initialState]),
+      )
+    : baseSchema.initialState;
   let state = initialState;
+  const getDefaultState = () =>
+    isRegistry ? state[DEFAULT_SCHEMA_KEY] : state;
 
   function getScope() {
     return scope;
@@ -158,20 +175,6 @@ export function createStore({
 
   function getState() {
     return state;
-  }
-
-  function setState(upds: StoreUpdater<SliceFromSchema<SchemaMap>>[]) {
-    const nextState = produceWithPatches(
-      state,
-      (draft: Draft<SliceFromSchema<SchemaMap>>) => {
-        upds.forEach((updater) => {
-          updater(draft);
-        });
-      },
-    );
-
-    state = nextState[0];
-    return nextState;
   }
 
   function getInitialState() {
@@ -183,16 +186,26 @@ export function createStore({
     return () => listeners.delete(fn);
   }
 
+  function notifyListeners() {
+    for (const listener of listeners) listener();
+  }
+
   function dispatch(action: AnyAction | AnyAction[]) {
     emit({ signal, action });
   }
 
   const run = createRun(scope);
 
-  const store: FxStore<SchemaMap, StoreSchemaRegistry<FxSchema<SchemaMap>>> = {
+  const store: StoreContextValue = {
     getScope,
     getState,
-    setState,
+    getDefaultState,
+    ...(supportsDraftUpdates(baseSchema)
+      ? {
+          update: baseSchema[draftUpdates],
+          reset: baseSchema.reset,
+        }
+      : {}),
     subscribe,
     schema: baseSchema,
     schemas: schemasMap,
@@ -213,38 +226,71 @@ export function createStore({
     [Symbol.observable]: observable,
   };
 
-  scope.set(StoreContext, store as StoreContextValue);
+  scope.set(StoreContext, store);
 
-  run(function* (): Operation<void> {
-    const schemaInit = schemas
-      .map((s) => s.initialize)
-      .filter(
-        (init): init is () => Operation<void> => typeof init === "function",
-      );
+  const initializers: (() => Operation<void>)[] = [];
+  for (const [key, schema] of entries) {
+    const ready = withResolvers<void>(`StarFX schema startup: ${key}`);
+    const getSnapshot = () => (isRegistry ? state[key] : state);
+    scope.set(schema.snapshotSlot, {
+      ready: ready.operation,
+      getSnapshot,
+      replaceSnapshot(snapshot) {
+        if (snapshot === getSnapshot()) return;
+        state = isRegistry ? { ...state, [key]: snapshot } : snapshot;
+      },
+      notify: notifyListeners,
+    });
+    const initialize = schema.initialize;
+    if (!initialize) {
+      ready.resolve();
+      continue;
+    }
+    initializers.push(function* initializeSchema() {
+      try {
+        const result = yield* safe(initialize);
+        if (result.ok) ready.resolve();
+        else ready.reject(result.error);
+      } finally {
+        ready.reject(
+          new Error(`Store closed before schema '${key}' initialized.`),
+        );
+      }
+    });
+  }
 
-    const group = yield* parallel([...schemaInit, ...tasks]);
-    yield* group;
+  const labeledTasks = tasks.map((task, index) => {
+    const taskName = task.name || `Startup task ${index + 1}`;
+    return function* labeledTask(): Operation<void> {
+      setInspectorAttributes(yield* useScope(), {
+        name: `Store task: ${taskName}`,
+        kind: "store-task",
+        task: taskName,
+        storeId,
+      });
+      yield* task();
+    };
   });
+  if (initializers.length || labeledTasks.length) {
+    run([...labeledTasks, ...initializers]);
+  }
 
   return store;
 }
 
-function isSchemaRegistry(
-  schema: AnyFxSchema | StoreSchemaRegistry,
-): schema is StoreSchemaRegistry {
-  return (
-    typeof schema === "object" &&
-    schema !== null &&
-    DEFAULT_SCHEMA_KEY in schema &&
-    isFxSchema(schema[DEFAULT_SCHEMA_KEY])
-  );
-}
-
-function isFxSchema(value: unknown): value is AnyFxSchema {
+function isSchema(value: unknown): value is Schema {
   return (
     typeof value === "object" &&
     value !== null &&
-    "update" in value &&
-    "initialState" in value
+    "initialState" in value &&
+    "snapshotSlot" in value &&
+    typeof value.snapshotSlot === "object" &&
+    value.snapshotSlot !== null &&
+    "expect" in value.snapshotSlot &&
+    typeof value.snapshotSlot.expect === "function"
   );
+}
+
+function supportsDraftUpdates(value: Schema): value is AnyFxSchema {
+  return draftUpdates in value && typeof value[draftUpdates] === "function";
 }

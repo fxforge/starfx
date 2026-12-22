@@ -1,4 +1,4 @@
-import { parallel } from "../index.js";
+import { expectStore, parallel } from "../index.js";
 import {
   createBatchMdw,
   createSchema,
@@ -13,9 +13,7 @@ test("should batch notify subscribers based on mdw", async () => {
       cache: slice.table({ empty: {} }),
       loaders: slice.loaders(),
     },
-    {
-      middleware: [createBatchMdw(queueMicrotask)],
-    },
+    { middleware: [createBatchMdw(queueMicrotask)] },
   );
   const store = createStore({ schema });
   let counter = 0;
@@ -36,4 +34,36 @@ test("should batch notify subscribers based on mdw", async () => {
     yield* schema.update(schema.cache.add({ "7": "seven" }));
   });
   expect(counter).toBe(2);
+});
+
+test("publishes each namespace snapshot before a batched notification", async () => {
+  const published: boolean[] = [];
+  const schema = createSchema(
+    { count: slice.num() },
+    {
+      middleware: [
+        function* (ctx, next) {
+          const store = yield* expectStore();
+          published.push(store.getState().default === ctx.getState?.());
+          yield* next();
+        },
+        createBatchMdw(queueMicrotask),
+      ],
+    },
+  );
+  const metadata = createSchema({ count: slice.num() });
+  const store = createStore({ schema: { default: schema, metadata } });
+  const initial = store.getState();
+  const observed: ReturnType<typeof store.getState>[] = [];
+  store.subscribe(() => observed.push(store.getState()));
+
+  await store.run([
+    () => schema.update(schema.count.increment()),
+    () => schema.update(schema.count.increment()),
+  ]);
+
+  expect(published).toEqual([true, true]);
+  expect(observed.map((state) => state.default.count)).toEqual([2]);
+  expect(observed[0].metadata).toBe(initial.metadata);
+  expect(initial.default.count).toBe(0);
 });

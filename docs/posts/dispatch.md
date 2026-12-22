@@ -17,7 +17,7 @@ type Dispatch = (a: Action | Action[]) => any;
 ```
 
 ```ts
-const { createSchema, createStore } from "starfx";
+import { createSchema, createStore } from "starfx";
 const schema = createSchema();
 const store = createStore({ schema });
 
@@ -54,7 +54,8 @@ function App() {
 This is a pubsub system after all. How can we listen to action events?
 
 ```ts
-import { take } from "starfx";
+import { createStore, take } from "starfx";
+import { schema } from "./schema";
 
 function* watch() {
   while (true) {
@@ -66,7 +67,7 @@ function* watch() {
   }
 }
 
-store.run(watch);
+const store = createStore({ schema, tasks: [watch] });
 ```
 
 `watch` is what we call a [supervisor](/supervisors). Click that link to learn

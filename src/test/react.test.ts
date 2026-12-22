@@ -10,7 +10,7 @@ test("react types", () => {
     loaders: slice.loaders(),
   });
   const store = createStore({ schema });
-  Provider({
+  React.createElement(Provider<typeof schema.initialState, typeof schema>, {
     schema,
     store,
     children: React.createElement("div"),

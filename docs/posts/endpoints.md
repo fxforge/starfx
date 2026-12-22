@@ -331,7 +331,7 @@ function deserializeComment(com: any): Comment {
 }
 
 const schema = createSchema({
-  cache: slice.cache(),
+  cache: slice.table(),
   loaders: slice.loaders(),
   token: slice.str(),
   articles: slice.table<Article>(),

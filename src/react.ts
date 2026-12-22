@@ -1,29 +1,30 @@
-import type { Operation } from "effection";
 import React, { type ReactElement } from "react";
 import {
   Provider as ReduxProvider,
   useDispatch,
-  useSelector as useReduxSelector,
   useStore as useReduxStore,
+  useSelector,
 } from "react-redux";
 import { getIdFromAction } from "./action.js";
 import type { ThunkAction } from "./query/index.js";
 import {
-  type AnyFxSchema,
-  type DefaultSchemaKey,
   type FxSchema,
   type FxStore,
   PERSIST_LOADER_ID,
-  type StoreSchemaRegistry,
 } from "./store/index.js";
+import type { Schema } from "./store/schema/binding.js";
 import type { LoaderOutput } from "./store/slice/loaders.js";
 import type { TableOutput } from "./store/slice/table.js";
 import type { SchemaMap, SliceFromSchema } from "./store/types.js";
-import type { AnyState, LoaderState } from "./types.js";
-import type { ActionFn, ActionFnWithPayload } from "./types.js";
+import type {
+  ActionFn,
+  ActionFnWithPayload,
+  AnyState,
+  LoaderState,
+} from "./types.js";
 
-export { useDispatch } from "react-redux";
 export type { TypedUseSelectorHook } from "react-redux";
+export { useDispatch, useSelector } from "react-redux";
 
 const {
   useContext,
@@ -34,14 +35,18 @@ const {
 } = React;
 
 type WithLoadersMap = SchemaMap & { loaders: (n: string) => LoaderOutput };
-type WithCacheMap = SchemaMap & { cache: (n: string) => TableOutput<AnyState> };
+type WithCacheMap = SchemaMap & {
+  cache: (
+    n: string,
+  ) => Pick<TableOutput, "schema" | "name" | "initialState" | "selectById">;
+};
 
 export type TypedHooks<O extends SchemaMap> = {
   useSelector: <Selected>(
     selector: (state: SliceFromSchema<O>) => Selected,
     equalityFn?: (left: Selected, right: Selected) => boolean,
   ) => Selected;
-  useStore: () => FxStore<O>;
+  useStore: () => FxStore<SliceFromSchema<O>>;
   useSchema: () => FxSchema<O>;
   useSchemaWithLoaders: O extends WithLoadersMap ? () => FxSchema<O> : never;
   useSchemaWithCache: O extends WithCacheMap ? () => FxSchema<O> : never;
@@ -98,44 +103,13 @@ type UseApiReturn<A extends ApiActionInput> = A extends ActionFn
       ? UseApiAction<A>
       : never;
 
-type StoreContextValue = ReturnType<
-  typeof import("./store/context.js").StoreContext.expect
-> extends Operation<infer T>
-  ? T
-  : never;
-
 const SchemaContext = createContext<unknown>(null);
-
-export function useSelector<Selected = unknown>(
-  // biome-ignore lint/suspicious/noExplicitAny: bare global useSelector intentionally opts out of state typing.
-  selector: (state: any) => Selected,
-  equalityFn?: (left: Selected, right: Selected) => boolean,
-): Selected;
-export function useSelector<O extends SchemaMap, Selected = unknown>(
-  selector: (state: SliceFromSchema<O>) => Selected,
-  equalityFn?: (left: Selected, right: Selected) => boolean,
-): Selected;
-export function useSelector(
-  // biome-ignore lint/suspicious/noExplicitAny: implementation signature must be broad enough to cover both typed and untyped overloads.
-  selector: (state: any) => unknown,
-  equalityFn?: (left: unknown, right: unknown) => boolean,
-): unknown {
-  return useReduxSelector(
-    selector as (state: SliceFromSchema<SchemaMap>) => unknown,
-    equalityFn,
-  );
-}
 
 export function createTypedHooks<O extends SchemaMap>(
   _schema: FxSchema<O>,
 ): TypedHooks<O> {
-  const useTypedSelector: TypedHooks<O>["useSelector"] = (
-    selector,
-    equalityFn,
-  ) => useSelector<O, ReturnType<typeof selector>>(selector, equalityFn);
-
   return {
-    useSelector: useTypedSelector,
+    useSelector,
     useStore: () => useStore<O>(),
     useSchema: () => useSchema<O>(),
     useSchemaWithLoaders: (() =>
@@ -190,25 +164,22 @@ export function createTypedHooks<O extends SchemaMap>(
  * }
  * ```
  */
-export function Provider<
-  O extends SchemaMap,
-  TSchemas extends StoreSchemaRegistry = StoreSchemaRegistry<FxSchema<O>>,
->(props: {
-  store: FxStore<O, TSchemas>;
-  schema?: TSchemas[DefaultSchemaKey];
-  children?: React.ReactNode;
-}): React.ReactElement;
-
-export function Provider(props: {
-  store: unknown;
-  schema?: unknown;
+export function Provider<S extends AnyState, T extends Schema>({
+  store,
+  schema,
+  children,
+}: {
+  store: Pick<
+    FxStore<S>,
+    | "getState"
+    | "subscribe"
+    | "dispatch"
+    | "replaceReducer"
+    | typeof Symbol.observable
+  > & { schema: T };
+  schema?: NoInfer<T>;
   children?: React.ReactNode;
 }): React.ReactElement {
-  const { store, schema, children } = props as {
-    store: StoreContextValue;
-    schema?: AnyFxSchema;
-    children?: React.ReactNode;
-  };
   // Use provided schema or pull from store
   const schemaValue = schema ?? store.schema;
   const inner = h(SchemaContext.Provider, { value: schemaValue }, children);
@@ -240,7 +211,7 @@ export function useSchemaWithCache<
 }
 
 export function useStore<O extends SchemaMap>() {
-  return useReduxStore() as FxStore<O>;
+  return useReduxStore() as FxStore<SliceFromSchema<O>>;
 }
 
 /**
@@ -281,9 +252,8 @@ export function useLoader<
 >(action: A): LoaderState {
   const schema = useSchemaWithLoaders<O>();
   const id = getIdFromAction(action);
-  type LoaderSelectState = Parameters<typeof schema.loaders.selectById>[0];
-  return useSelector<O, LoaderState>((s) =>
-    schema.loaders.selectById(s as unknown as LoaderSelectState, { id }),
+  return useSelector((s: SliceFromSchema<O>) =>
+    schema.loaders.selectById(s, { id }),
   );
 }
 
@@ -380,9 +350,8 @@ export function useCache<
 ): UseCacheResult<ApiSuccess, ThunkAction<P, ApiSuccess>> {
   const schema = useSchemaWithCache<O>();
   const id = action.payload.key;
-  type CacheSelectState = Parameters<typeof schema.cache.selectById>[0];
-  const data = useSelector<O, unknown>((s) =>
-    schema.cache.selectById(s as unknown as CacheSelectState, { id }),
+  const data = useSelector((s: SliceFromSchema<O>) =>
+    schema.cache.selectById(s, { id }),
   );
   const query = useQuery(action);
   return { ...query, data: (data as ApiSuccess | undefined) ?? null };
@@ -439,9 +408,8 @@ export function PersistGate({
   loading = h(Loading),
 }: PersistGateProps) {
   const schema = useSchemaWithLoaders();
-  type LoaderSelectState = Parameters<typeof schema.loaders.selectById>[0];
-  const ldr = useSelector<WithLoadersMap, LoaderState>((s) =>
-    schema.loaders.selectById(s as unknown as LoaderSelectState, {
+  const ldr = useSelector((s: SliceFromSchema<WithLoadersMap>) =>
+    schema.loaders.selectById(s, {
       id: PERSIST_LOADER_ID,
     }),
   );

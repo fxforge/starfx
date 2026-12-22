@@ -1,5 +1,6 @@
 import type { Draft } from "immer";
 import type { BaseSchema, SliceState } from "../types.js";
+import { type KeyedActions, keyDraftAction } from "./draft-writes.js";
 
 type NumRootState = SliceState<number>;
 
@@ -14,28 +15,29 @@ export interface NumSelectors {
   select: (s: Record<string, unknown>) => number;
 }
 
-export interface NumOutput
+export interface NumOutput<Key extends string = string>
   extends BaseSchema<number>,
-    NumActions,
+    KeyedActions<NumActions, Key>,
     NumSelectors {
   schema: "num";
   initialState: number;
 }
 
-const selectValue = <T>(state: Record<string, unknown>, name: string): T =>
-  state[name] as T;
-
-export function createNum({
+/**
+ * Create a numeric slice with helpers to increment/decrement/reset the value.
+ *
+ * @param name - The state key for this slice.
+ * @param initialState - Optional initial value (default: 0).
+ * @returns A `NumOutput` with numeric helpers and a selector.
+ */
+export function createNum<Key extends string>({
   name,
   initialState = 0,
 }: {
-  name: keyof NumRootState;
+  name: Key;
   initialState?: number;
-}): NumOutput {
-  return {
-    name: String(name),
-    schema: "num",
-    initialState,
+}): NumOutput<Key> {
+  const actions: NumActions = {
     set: (value) => (state) => {
       state[name] = value;
     },
@@ -52,26 +54,25 @@ export function createNum({
     reset: () => (state) => {
       state[name] = initialState;
     },
-    select: (state) => selectValue<number>(state, String(name)),
-  } satisfies NumOutput;
+  };
+  const keyed = keyDraftAction(name);
+  return {
+    name,
+    schema: "num",
+    initialState,
+    set: keyed(actions.set),
+    increment: keyed(actions.increment),
+    decrement: keyed(actions.decrement),
+    reset: keyed(actions.reset),
+    select: (state) => state[name] as number,
+  } satisfies NumOutput<Key>;
 }
 
 /**
- * Public numeric slice API used in `createSchema` definitions.
- *
- * @remarks
- * Great for counters, pagination indexes, and lightweight scalar state.
+ * Shortcut to create a numeric slice for schema creation.
  *
  * @param initialState - Optional initial value for the slice.
- * @returns A factory consumed by `createSchema` with the slice name.
- *
- * @example
- * ```ts
- * const schema = createSchema({
- *   counter: slice.num(0),
- * });
- * ```
  */
 export function num(initialState?: number) {
-  return (name: string) => createNum({ name, initialState });
+  return <Key extends string>(name: Key) => createNum({ name, initialState });
 }

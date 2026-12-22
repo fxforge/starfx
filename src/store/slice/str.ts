@@ -1,5 +1,6 @@
 import type { Draft } from "immer";
 import type { BaseSchema, SliceState } from "../types.js";
+import { type KeyedActions, keyDraftAction } from "./draft-writes.js";
 
 type StrRootState = SliceState<string>;
 
@@ -12,54 +13,52 @@ export interface StrSelectors {
   select: (s: Record<string, unknown>) => string;
 }
 
-export interface StrOutput
+export interface StrOutput<Key extends string = string>
   extends BaseSchema<string>,
-    StrActions,
+    KeyedActions<StrActions, Key>,
     StrSelectors {
   schema: "str";
   initialState: string;
 }
 
-const selectValue = <T>(state: Record<string, unknown>, name: string): T =>
-  state[name] as T;
-
-export function createStr({
+/**
+ * Create a string slice with set/reset/select helpers.
+ *
+ * @param name - State key for this slice.
+ * @param initialState - Optional initial string value (defaults to empty string).
+ * @returns A `StrOutput` containing setters and selector helpers.
+ */
+export function createStr<Key extends string>({
   name,
   initialState = "",
 }: {
-  name: keyof StrRootState;
+  name: Key;
   initialState?: string;
-}): StrOutput {
-  return {
-    schema: "str",
-    name: String(name),
-    initialState,
+}): StrOutput<Key> {
+  const actions: StrActions = {
     set: (value) => (state) => {
       state[name] = value;
     },
     reset: () => (state) => {
       state[name] = initialState;
     },
-    select: (state) => selectValue<string>(state, String(name)),
-  } satisfies StrOutput;
+  };
+  const keyed = keyDraftAction(name);
+  return {
+    name,
+    schema: "str",
+    initialState,
+    set: keyed(actions.set),
+    reset: keyed(actions.reset),
+    select: (state) => state[name] as string,
+  } satisfies StrOutput<Key>;
 }
 
 /**
- * Public string slice API used in `createSchema` definitions.
- *
- * @remarks
- * Useful for tokens, identifiers, and lightweight text state.
+ * Shortcut for creating a `str` slice when building schema definitions.
  *
  * @param initialState - Optional initial string value.
- * @returns A factory consumed by `createSchema` with the slice name.
- *
- * @example
- * ```ts
- * const schema = createSchema({
- *   token: slice.str(""),
- * });
- * ```
  */
 export function str(initialState?: string) {
-  return (name: string) => createStr({ name, initialState });
+  return <Key extends string>(name: Key) => createStr({ name, initialState });
 }

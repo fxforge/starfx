@@ -26,7 +26,9 @@ export type LoadingStatus = "loading" | "success" | "error" | "idle";
  * This is the raw state stored in the loader table. For a consumer-facing
  * shape with convenience booleans, see {@link LoaderState}.
  */
-export interface LoaderItemState {
+export interface LoaderItemState<
+  M extends Record<string, unknown> = Record<IdProp, unknown>,
+> {
   /** Unique loader id derived from action key/payload */
   id: string;
   /** Current loader status */
@@ -38,8 +40,7 @@ export interface LoaderItemState {
   /** Timestamp of the last successful run */
   lastSuccess: number;
   /** Arbitrary metadata attached to the loader */
-  // biome-ignore lint/suspicious/noExplicitAny: allow anything but can't be generic per this type
-  meta: Record<string, any>;
+  meta: M;
 }
 
 /**
@@ -53,7 +54,8 @@ export interface LoaderItemState {
  * - `isError`
  * - `isInitialLoading`
  */
-export interface LoaderState extends LoaderItemState {
+export interface LoaderState<M extends AnyState = AnyState>
+  extends LoaderItemState<M> {
   isIdle: boolean;
   isLoading: boolean;
   isError: boolean;
@@ -61,8 +63,11 @@ export interface LoaderState extends LoaderItemState {
   isInitialLoading: boolean;
 }
 
-export type LoaderPayload = Pick<LoaderItemState, "id"> &
-  Partial<Pick<LoaderItemState, "message" | "meta">>;
+export type LoaderPayload<M extends AnyState = AnyState> = Pick<
+  LoaderItemState<M>,
+  "id"
+> &
+  Partial<Pick<LoaderItemState<M>, "message" | "meta">>;
 
 // this type is too broad, do not use it. Likely to be removed in the future.
 export type AnyState = Record<string, any>;

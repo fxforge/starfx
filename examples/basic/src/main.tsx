@@ -14,8 +14,6 @@ const schema = createSchema({
   cache: slice.table(),
   loaders: slice.loaders(),
 });
-const store = createStore({ schema, tasks: [api.register] });
-
 // mdw = middleware
 api.use(mdw.api({ schema }));
 api.use(api.routes());
@@ -24,8 +22,10 @@ api.use(mdw.fetch({ baseUrl: "https://api.github.com" }));
 const fetchRepo = api.get(
   "/repos/neurosnap/starfx",
   { supervisor: timer() },
-  api.cache()
+  api.cache(),
 );
+
+const store = createStore({ schema, tasks: [api.register] });
 
 function App() {
   return <Example />;
@@ -51,7 +51,7 @@ function Example() {
 
 const root = document.getElementById("root") as HTMLElement;
 ReactDOM.createRoot(root).render(
-  <Provider store={store}>
+  <Provider store={store} schema={schema}>
     <App />
-  </Provider>
+  </Provider>,
 );

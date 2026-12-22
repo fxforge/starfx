@@ -13,6 +13,7 @@ import { API_ACTION_PREFIX, takeEvery } from "../action.js";
 import { compose } from "../compose.js";
 import { supervise } from "../fx/index.js";
 import { createReplaySignal } from "../fx/replay-signal.js";
+import { setInspectorAttributes } from "../inspector.js";
 import { IdContext } from "../store/store.js";
 import type { ActionWithPayload, AnyAction, Next, Payload } from "../types.js";
 import { createKey } from "./create-key.js";
@@ -313,13 +314,20 @@ export function createThunks<Ctx extends ThunkCtx = ThunkCtx<any>>(
 
     middlewareMap[name] = fn || defaultMiddleware;
 
-    const tt = req?.supervisor ? req.supervisor : supervisor;
+    const strategy = req?.supervisor ?? supervisor;
     function* curVisor(): Operation<void> {
-      yield* tt(type, onApi);
+      setInspectorAttributes(yield* useScope(), {
+        name: `Thunk supervisor: ${name}`,
+        kind: "thunk-supervisor",
+        thunk: name,
+        actionType: type,
+        strategy: strategy.name || "custom",
+      });
+      yield* strategy(type, onApi);
     }
     watch.send(() => supervise(curVisor));
 
-    const errMsg = `[${name}] is being called before its thunk has been registered. Run \`store.run(thunks.register)\` where \`thunks\` is the name of your \`createThunks\` or \`createApi\` variable.`;
+    const errMsg = `[${name}] is being called before its thunk has been registered. Include \`thunks.register\` in \`tasks\` in \`createStore({ schema, tasks: [thunks.register] })\`, where \`thunks\` is the name of your \`createThunks\` or \`createApi\` variable.`;
     const actionFn = (options?: Ctx["payload"]) => {
       if (storeRegistration.size === 0) {
         console.warn(errMsg);
@@ -353,6 +361,11 @@ export function createThunks<Ctx extends ThunkCtx = ThunkCtx<any>>(
     const CustomContext = createContext<Resource>(name);
     function curVisor(scope: Scope) {
       return supervise(function* () {
+        setInspectorAttributes(yield* useScope(), {
+          name: `Managed resource: ${name}`,
+          kind: "resource",
+          resource: name,
+        });
         const providedResource = yield* inputResource;
         scope.set(CustomContext, providedResource);
         yield* suspend();

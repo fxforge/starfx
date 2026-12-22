@@ -9,21 +9,11 @@ import { action, resource } from "effection";
  * @returns A resource-style `subscribe` plus `send` and `close` helpers. New subscribers will receive previously sent items (replayed).
  */
 export function createReplaySignal<T, TClose>() {
-  const subscribers = new Set<Subscription<T, TClose>>();
   // single shared durable queue storage
   const queue = createDurableQueue<T, TClose>();
 
-  // each subscriber gets its own iterator over the shared items by
-  // calling `queue.subscribe()` which returns a Stream
   const subscribe = resource<Subscription<T, TClose>>(function* (provide) {
-    const queued = queue.stream();
-    subscribers.add(queued);
-
-    try {
-      yield* provide({ next: queued.next });
-    } finally {
-      subscribers.delete(queued);
-    }
+    yield* provide(queue.stream());
   });
 
   function send(value: T) {
@@ -42,42 +32,24 @@ function createDurableQueue<T, TClose = never>() {
 
   const items: Item[] = [];
 
-  // a set of active subscribers; each subscription has its own iterator
-  // and its own waiting notifier set
-  const subscribers = new Set<{
-    notify: Set<Resolve<Item>>;
-  }>();
+  const waiting = new Set<Resolve<void>>();
 
   function enqueue(item: Item) {
     items.push(item);
-    for (const sub of subscribers) {
-      if (sub.notify.size > 0) {
-        const [resolve] = sub.notify;
-        // use resolve from yield* action to notify waiting subscribers
-        resolve(item);
-      }
-    }
+    for (const resolve of [...waiting]) resolve();
   }
 
   function stream(): Subscription<T, TClose> {
-    const iter = items[Symbol.iterator]();
-    const notify = new Set<Resolve<Item>>();
-    const sub = { notify };
-    subscribers.add(sub);
-
+    let cursor = 0;
     return {
       *next() {
-        const item = iter.next().value;
-        // item will be `undefined` when we've iterated to the end of the
-        // current `items` array; in that case we wait for new items to be
-        // enqueued and the resolve will be called with the new `Item`.
-        if (item !== undefined) {
-          return item;
+        while (cursor === items.length) {
+          yield* action<void>((resolve) => {
+            waiting.add(resolve);
+            return () => waiting.delete(resolve);
+          });
         }
-        return yield* action<Item>((resolve) => {
-          notify.add(resolve);
-          return () => notify.delete(resolve);
-        });
+        return items[cursor++];
       },
     };
   }

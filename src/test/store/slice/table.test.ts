@@ -1,5 +1,5 @@
 import { updateStore } from "../../../store/fx.js";
-import { createSchema } from "../../../store/schema.js";
+import { createSchema } from "../../../store/schema/index.js";
 import { createTable, table } from "../../../store/slice/table.js";
 import { createStore } from "../../../store/store.js";
 import { expect, test } from "../../../test.js";
@@ -11,65 +11,53 @@ type TUser = {
 
 const NAME = "table";
 const empty = { id: 0, user: "" };
-const tableSlice = createTable<TUser>({
+const slice = createTable<TUser>({
   name: NAME,
   empty,
 });
+const schema = createSchema({ [NAME]: () => slice });
 
 const first = { id: 1, user: "A" };
 const second = { id: 2, user: "B" };
 const third = { id: 3, user: "C" };
 
 test("sets up a table", async () => {
-  const schema = createSchema({
-    [NAME]: () => tableSlice,
-  });
   const store = createStore({ schema });
 
   await store.run(function* () {
-    yield* updateStore(tableSlice.set({ [first.id]: first }));
+    yield* updateStore(slice.set({ [first.id]: first }));
   });
   expect(store.getState()[NAME]).toEqual({ [first.id]: first });
 });
 
 test("adds a row", async () => {
-  const schema = createSchema({
-    [NAME]: () => tableSlice,
-  });
   const store = createStore({ schema });
 
   await store.run(function* () {
-    yield* updateStore(tableSlice.set({ [second.id]: second }));
+    yield* updateStore(slice.set({ [second.id]: second }));
   });
   expect(store.getState()[NAME]).toEqual({ 2: second });
 });
 
 test("removes a row", async () => {
   const schema = createSchema({
-    [NAME]: () => tableSlice,
+    [NAME]: table<TUser>({
+      initialState: { [first.id]: first, [second.id]: second },
+    }),
   });
   const store = createStore({ schema });
 
-  // Pre-populate the store
   await store.run(function* () {
-    yield* updateStore(
-      tableSlice.set({ [first.id]: first, [second.id]: second }),
-    );
-
-    yield* updateStore(tableSlice.remove(["1"]));
+    yield* updateStore(slice.remove(["1"]));
   });
   expect(store.getState()[NAME]).toEqual({ [second.id]: second });
 });
 
 test("updates a row", async () => {
-  const schema = createSchema({
-    [NAME]: () => tableSlice,
-  });
   const store = createStore({ schema });
   await store.run(function* () {
     const updated = { id: second.id, user: "BB" };
-    yield* updateStore(tableSlice.set({ [second.id]: second }));
-    yield* updateStore(tableSlice.patch({ [updated.id]: updated }));
+    yield* updateStore(slice.patch({ [updated.id]: updated }));
   });
   expect(store.getState()[NAME]).toEqual({
     [second.id]: { ...second, user: "BB" },
@@ -77,42 +65,63 @@ test("updates a row", async () => {
 });
 
 test("gets a row", async () => {
-  const schema = createSchema({
-    [NAME]: () => tableSlice,
-  });
   const store = createStore({ schema });
   await store.run(function* () {
     yield* updateStore(
-      tableSlice.add({
-        [first.id]: first,
-        [second.id]: second,
-        [third.id]: third,
-      }),
+      slice.add({ [first.id]: first, [second.id]: second, [third.id]: third }),
     );
   });
 
-  const row = tableSlice.selectById(store.getState(), { id: "2" });
+  const row = slice.selectById(store.getState(), { id: "2" });
   expect(row).toEqual(second);
 });
 
 test("when the record doesnt exist, it returns empty record", () => {
-  const schema = createSchema({
-    [NAME]: () => tableSlice,
-  });
   const store = createStore({ schema });
 
-  const row = tableSlice.selectById(store.getState(), { id: "2" });
+  const row = slice.selectById(store.getState(), { id: "2" });
   expect(row).toEqual(empty);
 });
 
-test("gets all rows", async () => {
+test("findById applies the empty factory without changing list lookups", () => {
+  let calls = 0;
+  const tbl = table<number>({
+    empty: () => ++calls,
+    initialState: { zero: 0, count: 4 },
+  })("counts");
+  const state = { counts: tbl.initialState };
+
+  expect(tbl.empty).toBe(1);
+  expect(tbl.findById(state.counts, { id: "missing" })).toBe(2);
+  expect(tbl.selectById(state, { id: "zero" })).toBe(3);
+  expect(
+    tbl.findByIds(state.counts, { ids: ["zero", "missing", "count"] }),
+  ).toEqual([4]);
+  expect(tbl.selectTableAsList(state)).toEqual([4]);
+});
+
+test("merge appends to existing array fields and replaces scalars", async () => {
   const schema = createSchema({
-    [NAME]: () => tableSlice,
+    users: table({ initialState: { user: { name: "A", roles: ["admin"] } } }),
   });
+  const store = createStore({ schema });
+
+  const result = await store.run(() =>
+    schema.update(
+      schema.users.merge({ user: { name: "B", roles: ["editor"] } }),
+    ),
+  );
+  expect(result.ok).toBe(true);
+  expect(store.getState().users).toEqual({
+    user: { name: "B", roles: ["admin", "editor"] },
+  });
+});
+
+test("gets all rows", async () => {
   const store = createStore({ schema });
   const data = { [first.id]: first, [second.id]: second, [third.id]: third };
   await store.run(function* () {
-    yield* updateStore(tableSlice.add(data));
+    yield* updateStore(slice.add(data));
   });
   expect(store.getState()[NAME]).toEqual(data);
 });

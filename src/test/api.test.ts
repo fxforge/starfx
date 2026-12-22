@@ -32,6 +32,8 @@ interface User {
 const emptyUser: User = { id: "", name: "", email: "" };
 const mockUser: User = { id: "1", name: "test", email: "test@test.com" };
 
+const usersOnlySchema = createSchema({ users: slice.table<User>() });
+
 const testStore = () => {
   const schema = createSchema({
     users: slice.table<User>({ empty: emptyUser }),
@@ -100,10 +102,7 @@ test("POST", async () => {
     },
   );
 
-  const schema = createSchema({
-    users: slice.table<User>(),
-  });
-  const store = createStore({ schema });
+  const store = createStore({ schema: usersOnlySchema });
   store.run(query.register);
 
   store.dispatch(createUser({ email: mockUser.email }));
@@ -166,7 +165,7 @@ test("POST with uri", () => {
     },
   );
 
-  const store = createStore({ schema: createSchema() });
+  const store = createStore({ schema: usersOnlySchema });
   store.run(query.register);
   store.dispatch(createUser({ email: mockUser.email }));
 });
@@ -187,7 +186,7 @@ test("middleware - with request fn", () => {
     { supervisor: takeEvery },
     query.request({ method: "POST" }),
   );
-  const store = createStore({ schema: createSchema() });
+  const store = createStore({ schema: usersOnlySchema });
   store.run(query.register);
   store.dispatch(createUser());
 });
@@ -216,7 +215,7 @@ test("run() on endpoint action - should run the effect", () => {
     },
   );
 
-  const store = createStore({ schema: createSchema() });
+  const store = createStore({ schema: usersOnlySchema });
   store.run(api.register);
   store.dispatch(action2());
 });
@@ -260,7 +259,7 @@ test("run() from a normal saga", async () => {
     yield* takeEvery(action2, onAction);
   }
 
-  const store = createStore({ schema: createSchema() });
+  const store = createStore({ schema: usersOnlySchema });
   store.run(() => keepAlive([api.register, watchAction]));
   store.dispatch(action2());
 
@@ -402,7 +401,7 @@ test("ensure types for get() endpoint", () => {
     },
   );
 
-  const store = createStore({ schema: createSchema() });
+  const store = createStore({ schema: usersOnlySchema });
   store.run(api.register);
 
   store.dispatch(action1({ id: "1" }));
@@ -440,7 +439,7 @@ test("ensure ability to cast `ctx` in function definition", () => {
     },
   );
 
-  const store = createStore({ schema: createSchema() });
+  const store = createStore({ schema: usersOnlySchema });
   store.run(api.register);
   store.dispatch(action1({ id: "1" }));
   expect(acc).toEqual(["1", "wow"]);
@@ -474,7 +473,7 @@ test("ensure ability to cast `ctx` in function definition with no props", () => 
     },
   );
 
-  const store = createStore({ schema: createSchema() });
+  const store = createStore({ schema: usersOnlySchema });
   store.run(api.register);
   store.dispatch(action1());
   expect(acc).toEqual(["wow"]);
@@ -498,17 +497,15 @@ test("should bubble up error", () => {
     "/users/8",
     { supervisor: takeEvery },
     function* (ctx, _) {
-      if (!ctx.loader) {
-        ctx.loader = {};
-      }
-      ctx.loader.meta = { key: ctx.payload.thisKeyDoesNotExist };
+      (ctx.loader as NonNullable<typeof ctx.loader>).meta = {
+        key: ctx.payload.thisKeyDoesNotExist,
+      };
       throw new Error("GENERATING AN ERROR");
     },
   );
 
   store.run(api.register);
   store.dispatch(fetchUser());
-  expect(error).toBeInstanceOf(Error);
   expect((error as Error).message).toBe(
     "Cannot read properties of undefined (reading 'thisKeyDoesNotExist')",
   );
@@ -542,7 +539,7 @@ test("useCache - derive api success from endpoint", () => {
     },
   );
 
-  const store = createStore({ schema: createSchema() });
+  const store = createStore({ schema: usersOnlySchema });
   store.run(api.register);
 
   function _App() {

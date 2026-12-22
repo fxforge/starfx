@@ -1,81 +1,72 @@
 import type { Draft, Immutable } from "immer";
+import type { AnyState } from "../../types.js";
 import type { BaseSchema, SliceState } from "../types.js";
+import { type KeyedActions, keyDraftAction } from "./draft-writes.js";
 
-// biome-ignore lint/suspicious/noExplicitAny: this data could be shape as defined by the user and doesn't necessarily match between items (so no generic can be used)
-type ObjBase = Record<string, any>;
-
-export interface ObjActions<V extends ObjBase> {
+export interface ObjActions<V extends AnyState> {
   set: (v: V) => (s: Draft<SliceState<V>>) => void;
   reset: () => (s: Draft<SliceState<V>>) => void;
-  update: <P extends keyof V>(prop: {
-    key: P;
-    value: V[P];
-  }) => (s: Draft<SliceState<V>>) => void;
+  update: (
+    prop: { [P in keyof V]-?: { key: P; value: V[P] } }[keyof V],
+  ) => (s: Draft<SliceState<V>>) => void;
 }
 
-export interface ObjSelectors<V extends ObjBase> {
+export interface ObjSelectors<V extends AnyState> {
   select: (s: Record<string, unknown>) => Immutable<V>;
 }
 
-export interface ObjOutput<V extends ObjBase>
+export interface ObjOutput<V extends AnyState, Key extends string = string>
   extends BaseSchema<V>,
-    ObjActions<V>,
+    KeyedActions<ObjActions<V>, Key>,
     ObjSelectors<V> {
   schema: "obj";
   initialState: V;
 }
 
-const selectValue = <T>(state: Record<string, unknown>, name: string): T =>
-  state[name] as T;
-
-export function createObj<V extends ObjBase>({
+/**
+ * Create an object slice with update, set, and reset helpers.
+ *
+ * @param name - The state key for this slice.
+ * @param initialState - The initial object used for this slice.
+ * @returns An `ObjOutput` providing setters, partial updates, and a selector.
+ */
+export function createObj<V extends AnyState, Key extends string = string>({
   name,
   initialState,
 }: {
-  name: keyof SliceState<V>;
+  name: Key;
   initialState: V;
-}): ObjOutput<V> {
-  const objInitialState: V = initialState ?? ({} as V);
-
-  return {
-    schema: "obj",
-    name: String(name),
-    initialState: objInitialState,
+}): ObjOutput<V, Key> {
+  const actions: ObjActions<V> = {
     set: (value) => (state) => {
-      Object.assign(state, { [name]: value });
+      state[name] = value as Draft<SliceState<V>>[string];
     },
     reset: () => (state) => {
-      Object.assign(state, { [name]: initialState });
+      state[name] = initialState as Draft<SliceState<V>>[string];
     },
     update: (prop) => (state) => {
-      const target = state[name];
-      if (target && typeof target === "object") {
-        Object.assign(target, { [prop.key]: prop.value });
-      } else {
-        Object.assign(state, { [name]: { [prop.key]: prop.value } });
-      }
+      const target = state[name] as Record<keyof V, unknown>;
+      target[prop.key] = prop.value;
     },
-    select: (state) => selectValue<Immutable<V>>(state, String(name)),
-  } satisfies ObjOutput<V>;
+  };
+  const keyed = keyDraftAction(name);
+  return {
+    name,
+    schema: "obj",
+    initialState,
+    set: keyed(actions.set),
+    reset: keyed(actions.reset),
+    update: keyed(actions.update),
+    select: (state) => state[name] as Immutable<V>,
+  } satisfies ObjOutput<V, Key>;
 }
 
 /**
- * Public object slice API used in `createSchema` definitions.
- *
- * @remarks
- * `update` mutates a single property while preserving the rest of the object.
- * If no object exists at runtime, it initializes one with the updated property.
+ * Shortcut to create an `obj` slice for schema creation.
  *
  * @param initialState - The initial object used for the slice.
- * @returns A factory consumed by `createSchema` with the slice name.
- *
- * @example
- * ```ts
- * const schema = createSchema({
- *   settings: slice.obj({ theme: "light", notifications: true }),
- * });
- * ```
  */
-export function obj<V extends ObjBase>(initialState: V) {
-  return (name: string) => createObj<V>({ name, initialState });
+export function obj<V extends AnyState>(initialState: V) {
+  return <Key extends string>(name: Key) =>
+    createObj<V, Key>({ name, initialState });
 }

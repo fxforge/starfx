@@ -1,5 +1,6 @@
 import type { Draft, Immutable } from "immer";
 import type { BaseSchema, SliceState } from "../types.js";
+import { type KeyedActions, keyDraftAction } from "./draft-writes.js";
 
 type AnyRootState<V> = SliceState<V>;
 
@@ -12,63 +13,53 @@ export interface AnySelectors<V = unknown> {
   select: (s: Record<string, unknown>) => Immutable<V>;
 }
 
-// export interface AnyOutput<V, S extends AnyState> extends BaseSchema<V> {
-//   schema: "any";
-//   initialState: V;
-//   set: (v: V) => (s: S) => void;
-//   reset: () => (s: S) => void;
-//   select: (s: S) => V;
-// }
-
-export interface AnyOutput<V = unknown>
+export interface AnyOutput<V = unknown, Key extends string = string>
   extends BaseSchema<V>,
-    AnyActions<V>,
+    KeyedActions<AnyActions<V>, Key>,
     AnySelectors<V> {
   schema: "any";
   initialState: V;
 }
 
-const selectValue = <T>(state: Record<string, unknown>, name: string): T =>
-  state[name] as T;
-
-export function createAny<V>({
+/**
+ * Create a generic slice for any arbitrary value.
+ *
+ * @param name - The state key for this slice.
+ * @param initialState - The initial value for the slice.
+ * @returns An `AnyOutput` providing setter, reset, and selector helpers.
+ */
+export function createAny<V, Key extends string = string>({
   name,
   initialState,
 }: {
-  name: keyof AnyRootState<V>;
+  name: Key;
   initialState: V;
-}): AnyOutput<V> {
-  return {
-    schema: "any",
-    name: String(name),
-    initialState,
+}): AnyOutput<V, Key> {
+  const actions: AnyActions<V> = {
     set: (value) => (state) => {
-      Object.assign(state, { [name]: value });
+      state[name] = value as Draft<AnyRootState<V>>[string];
     },
     reset: () => (state) => {
-      Object.assign(state, { [name]: initialState });
+      state[name] = initialState as Draft<AnyRootState<V>>[string];
     },
-    select: (state) => selectValue<Immutable<V>>(state, String(name)),
-  } satisfies AnyOutput<V>;
+  };
+  const keyed = keyDraftAction(name);
+  return {
+    name,
+    schema: "any",
+    initialState,
+    set: keyed(actions.set),
+    reset: keyed(actions.reset),
+    select: (state) => state[name] as Immutable<V>,
+  } satisfies AnyOutput<V, Key>;
 }
 
 /**
- * Public API for creating a generic unconstrained-value slice in `createSchema`.
- *
- * @remarks
- * Use this when the slice shape is intentionally open-ended.
- * For richer semantics, prefer dedicated slices like `table`, `obj`, or `num`.
+ * Shortcut to define an `any` slice for schema creation.
  *
  * @param initialState - The initial value for the slice.
- * @returns A factory consumed by `createSchema` with the slice name.
- *
- * @example
- * ```ts
- * const schema = createSchema({
- *   runtime: slice.any<Record<string, unknown>>({}),
- * });
- * ```
  */
 export function any<V>(initialState: V) {
-  return (name: string) => createAny<V>({ name, initialState });
+  return <Key extends string>(name: Key) =>
+    createAny<V, Key>({ name, initialState });
 }

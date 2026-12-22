@@ -1,8 +1,10 @@
 import type { Operation, Scope } from "effection";
-import type { Draft, Immutable, Patch, produceWithPatches } from "immer";
+import type { Draft, Immutable, Patch } from "immer";
 import type { BaseCtx } from "../compose.js";
 import type { AnyAction, AnyState } from "../types.js";
 import type { createRun } from "./run.js";
+import type { Schema } from "./schema/binding.js";
+import { type BindDraftSlice, draftSliceKey } from "./slice/draft-writes.js";
 import type { LoaderOutput } from "./slice/loaders.js";
 import type { TableOutput } from "./slice/table.js";
 
@@ -13,6 +15,9 @@ import type { TableOutput } from "./slice/table.js";
  * The function receives an immer Draft and may mutate in place.
  */
 export type StoreUpdater<S extends AnyState> = (s: Draft<S>) => S | void;
+type RawDraftUpdater<S extends AnyState> = StoreUpdater<S> & {
+  [draftSliceKey]?: never;
+};
 
 export type SliceActionFn<S, P = unknown, R = void> = (
   p: P,
@@ -35,6 +40,8 @@ export interface UpdaterCtx<
 > extends BaseCtx {
   updater: U;
   patches: Patch[];
+  /** Current snapshot of the schema that handled this update. */
+  getState?: () => S;
 }
 
 declare global {
@@ -82,48 +89,62 @@ export interface BuiltinSchemaMap {
  */
 export type FxMap = SchemaMap & BuiltinSchemaMap;
 
-// biome-ignore lint/suspicious/noExplicitAny: used only to represent an arbitrary schema instance in store composition helpers.
-export type AnyFxSchema = FxSchema<any>;
+/** The optional entry point for updating the default schema's Immer draft. */
+export const draftUpdates = Symbol("starfx:draft-updates");
+
+/** Erased draft capability. The concrete input types live on each schema. */
+export interface AnyFxSchema extends Schema {
+  [draftUpdates](
+    updaters: StoreUpdater<AnyState> | StoreUpdater<AnyState>[],
+  ): Operation<UpdaterCtx<AnyState, unknown>>;
+  reset(ignoreList?: PropertyKey[]): Operation<UpdaterCtx<AnyState, unknown>>;
+}
 
 export const DEFAULT_SCHEMA_KEY = "default";
 
 export type DefaultSchemaKey = typeof DEFAULT_SCHEMA_KEY;
 
-export type SchemaRegistry = Record<string, AnyFxSchema>;
+export type SnapshotOf<T extends Schema> = T["initialState"];
 
-export type StoreSchemaRegistry<TDefault extends AnyFxSchema = AnyFxSchema> =
-  Record<DefaultSchemaKey, TDefault> & SchemaRegistry;
+export type SchemaRegistry = Record<string, Schema>;
 
-export type SchemaMapOf<TSchema> = TSchema extends FxSchema<infer O>
-  ? O
-  : never;
+export type StoreSchemaRegistry<TDefault extends Schema = Schema> = Record<
+  DefaultSchemaKey,
+  TDefault
+> &
+  SchemaRegistry;
 
-type UnionToIntersection<T> = (
-  T extends unknown
-    ? (value: T) => void
-    : never
-) extends (value: infer I) => void
-  ? I
-  : never;
+type StoreWithOptionalDrafts<
+  S extends AnyState,
+  TSchemas extends StoreSchemaRegistry,
+> = typeof draftUpdates extends keyof TSchemas[DefaultSchemaKey]
+  ? FxStore<S, TSchemas, SnapshotOf<TSchemas[DefaultSchemaKey]>>
+  : Omit<FxStore<S, TSchemas>, "update" | "reset">;
 
-type Simplify<T> = { [K in keyof T]: T[K] } & {};
+export type SingleSchemaStore<T extends Schema> = StoreWithOptionalDrafts<
+  SnapshotOf<T>,
+  { default: T }
+>;
 
-export type MergeSchemaRegistryMaps<TSchemas extends StoreSchemaRegistry> =
-  UnionToIntersection<
-    SchemaMapOf<TSchemas[keyof TSchemas]>
-  > extends infer O extends SchemaMap
-    ? Simplify<O>
-    : never;
+export type RegistryStore<T extends StoreSchemaRegistry> =
+  StoreWithOptionalDrafts<NamespacedSchemaRegistryState<T>, T>;
+
+export type SchemaMapOf<TSchema> =
+  TSchema extends FxSchema<infer O> ? O : never;
 
 // Helper types to extract the factory return type and its initialState
 export type FactoryReturn<T> = T extends (name: string) => infer R ? R : never;
-export type FactoryInitial<T> = FactoryReturn<
-  NonNullable<T>
-> extends BaseSchema<infer IS>
-  ? IS
-  : never;
+export type FactoryInitial<T> =
+  FactoryReturn<NonNullable<T>> extends BaseSchema<infer IS> ? IS : never;
 export type SliceFromSchema<O extends SchemaMap> = {
   [K in keyof O]: FactoryInitial<O[K]>;
+};
+
+/** Runtime state for a schema registry, preserving schema ownership by key. */
+export type NamespacedSchemaRegistryState<
+  TSchemas extends StoreSchemaRegistry,
+> = {
+  [K in keyof TSchemas]: SnapshotOf<TSchemas[K]>;
 };
 
 type SliceActionUpdater<T> = {
@@ -134,15 +155,17 @@ type SliceActionUpdater<T> = {
     : never;
 }[keyof T];
 
-type BuiltInSchemaUpdater =
-  | SliceActionUpdater<LoaderOutput>
-  | SliceActionUpdater<TableOutput<AnyState>>;
+export type DraftSlices<O extends SchemaMap> = {
+  [K in keyof O]: BindDraftSlice<
+    FactoryReturn<NonNullable<O[K]>>,
+    `${K & (string | number)}`
+  >;
+};
 
 export type SchemaUpdater<O extends SchemaMap> =
-  | StoreUpdater<SliceFromSchema<O>>
-  | BuiltInSchemaUpdater
+  | RawDraftUpdater<SliceFromSchema<O>>
   | {
-      [K in keyof O]: SliceActionUpdater<ReturnType<NonNullable<O[K]>>>;
+      [K in keyof O]: SliceActionUpdater<DraftSlices<O>[K]>;
     }[keyof O];
 
 /**
@@ -151,22 +174,21 @@ export type SchemaUpdater<O extends SchemaMap> =
  * @remarks
  * Extends generated helpers with schema lifecycle/update APIs.
  */
-export type FxSchema<O extends SchemaMap = FxMap> = {
-  [K in keyof O]: FactoryReturn<NonNullable<O[K]>>;
-} & {
-  initialize?: () => Operation<void>;
-  update: (
-    u: SchemaUpdater<O> | SchemaUpdater<O>[],
-  ) => Operation<
-    UpdaterCtx<SliceFromSchema<O>, SchemaUpdater<O> | SchemaUpdater<O>[]>
-  >;
-  initialState: SliceFromSchema<O>;
-  reset: <K extends keyof SliceFromSchema<O> = keyof SliceFromSchema<O>>(
-    ignoreList?: K[],
-  ) => Operation<
-    UpdaterCtx<SliceFromSchema<O>, SchemaUpdater<O> | SchemaUpdater<O>[]>
-  >;
-};
+export type FxSchema<O extends SchemaMap = FxMap> = DraftSlices<O> &
+  Schema<SliceFromSchema<O>> & {
+    readonly [draftUpdates]: FxStore<SliceFromSchema<O>>["update"];
+    update: (
+      u: SchemaUpdater<O> | SchemaUpdater<O>[],
+    ) => Operation<
+      UpdaterCtx<SliceFromSchema<O>, SchemaUpdater<O> | SchemaUpdater<O>[]>
+    >;
+    initialState: SliceFromSchema<O>;
+    reset: <K extends keyof SliceFromSchema<O> = keyof SliceFromSchema<O>>(
+      ignoreList?: K[],
+    ) => Operation<
+      UpdaterCtx<SliceFromSchema<O>, SchemaUpdater<O> | SchemaUpdater<O>[]>
+    >;
+  };
 
 /**
  * Runtime store instance exposing state, update, and effect helpers.
@@ -175,15 +197,18 @@ export type FxSchema<O extends SchemaMap = FxMap> = {
  * Compatible with react-redux store expectations for interop.
  */
 export interface FxStore<
-  O extends SchemaMap,
-  TSchemas extends StoreSchemaRegistry = StoreSchemaRegistry<FxSchema<O>>,
+  S extends AnyState,
+  TSchemas extends StoreSchemaRegistry = StoreSchemaRegistry,
+  Writable extends AnyState = S,
 > {
   getScope: () => Scope;
   // part of redux store API
-  getState: () => SliceFromSchema<O>;
-  setState: (
-    upds: StoreUpdater<SliceFromSchema<O>>[],
-  ) => ReturnType<typeof produceWithPatches>;
+  getState: () => S;
+  /** For generated slice writes, use the owning schema's update method. */
+  update: (
+    upds: RawDraftUpdater<Writable> | RawDraftUpdater<Writable>[],
+  ) => Operation<UpdaterCtx<Writable>>;
+  reset: (ignoreList?: (keyof Writable)[]) => Operation<UpdaterCtx<Writable>>;
   // part of redux store API
   subscribe: (fn: Listener) => () => void;
   // the default schema for this store
@@ -194,10 +219,8 @@ export interface FxStore<
   // part of redux store API
   dispatch: (a: AnyAction | AnyAction[]) => unknown;
   // part of redux store API
-  replaceReducer: (
-    r: (s: SliceFromSchema<O>, a: AnyAction) => SliceFromSchema<O>,
-  ) => void;
-  getInitialState: () => SliceFromSchema<O>;
+  replaceReducer: (r: (s: S, a: AnyAction) => S) => void;
+  getInitialState: () => S;
   [Symbol.observable]: () => unknown;
 }
 

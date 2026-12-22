@@ -207,7 +207,7 @@ describe("slice.obj types", () => {
 describe("slice.table types", () => {
   test("determines type from empty parameter", () => {
     const tableWithEmpty = slice.table({ empty: emptyUser })("users");
-    expectTypeOf(tableWithEmpty.empty).toEqualTypeOf<User | undefined>();
+    expectTypeOf(tableWithEmpty.empty).toEqualTypeOf<User>();
   });
 
   test("table factory returns TableOutput", () => {
@@ -224,14 +224,16 @@ describe("slice.table types", () => {
     type FindByIdResult = ReturnType<typeof usersSlice.findById>;
 
     expectTypeOf<SelectByIdResult>().toEqualTypeOf<Immutable<User>>();
-    expectTypeOf<FindByIdResult>().toEqualTypeOf<Immutable<User> | undefined>();
+    expectTypeOf<FindByIdResult>().toEqualTypeOf<Immutable<User>>();
   });
 
   test("table without empty returns possibly undefined selectById", () => {
     const usersSlice = slice.table<User>()("users");
 
     type SelectByIdResult = ReturnType<typeof usersSlice.selectById>;
-    expectTypeOf<SelectByIdResult>().toEqualTypeOf<Immutable<User>>();
+    expectTypeOf<SelectByIdResult>().toEqualTypeOf<
+      Immutable<User> | undefined
+    >();
   });
 
   test("table slice add accepts correct record type", () => {
@@ -271,7 +273,7 @@ describe("slice.table types", () => {
 
   test("table with empty factory function", () => {
     const usersSlice = slice.table<User>({ empty: () => emptyUser })("users");
-    expectTypeOf(usersSlice.empty).toEqualTypeOf<User | undefined>();
+    expectTypeOf(usersSlice.empty).toEqualTypeOf<User>();
     type SelectByIdResult = ReturnType<typeof usersSlice.selectById>;
     expectTypeOf<SelectByIdResult>().toEqualTypeOf<Immutable<User>>();
   });
@@ -282,6 +284,18 @@ describe("slice.table types", () => {
 // =============================================================================
 
 describe("slice.loaders types", () => {
+  test("loader metadata survives schema registration", () => {
+    const schema = createSchema({
+      loaders: slice.loaders<{ retries: number }>(),
+    });
+    const read = () =>
+      schema.loaders.selectById(schema.initialState, { id: "task" }).meta;
+    expectTypeOf(read).returns.toEqualTypeOf<{ readonly retries: number }>();
+    schema.update(schema.loaders.start({ id: "task", meta: { retries: 1 } }));
+    // @ts-expect-error Loader metadata must match this slice's shape.
+    schema.loaders.start({ id: "task", meta: { retries: "1" } });
+  });
+
   test("loaders factory returns LoaderOutput", () => {
     const loadersFactory = slice.loaders();
     const loadersSlice = loadersFactory("loaders");
@@ -412,7 +426,7 @@ describe("createSchema types", () => {
     schema.metadata.select;
   });
 
-  test("schema keeps custom slice typing with loose middleware option", () => {
+  test("schema keeps custom slice typing with typed middleware", () => {
     const schema = createSchema(
       {
         metadata: slice.obj({ name: "Default", lastUpdated: "" }),
@@ -420,8 +434,14 @@ describe("createSchema types", () => {
         loaders: slice.loaders(),
       },
       {
-        // Matches downstream usage where middleware is intentionally cast.
-        middleware: [(() => undefined) as unknown],
+        middleware: [
+          function* (ctx, next) {
+            expectTypeOf(ctx.getState?.().metadata.name).toEqualTypeOf<
+              string | undefined
+            >();
+            yield* next();
+          },
+        ],
       },
     );
 

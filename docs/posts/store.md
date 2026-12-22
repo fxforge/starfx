@@ -56,7 +56,7 @@ interface User {
 
 // app-wide database for ui, api data, or anything that needs reactivity
 const schema = createSchema({
-  cache: slice.cache(),
+  cache: slice.table(),
   loaders: slice.loaders(),
   users: slice.table<User>(),
 });
@@ -85,7 +85,7 @@ const fetchUsers = api.get<never, User[]>(
     yield* schema.update(schema.users.add(users));
 
     // User[]
-    const users = yield* select(schema.users.selectTableAsList);
+    const allUsers = yield* select(schema.users.selectTableAsList);
     // User
     const user = yield* select(
       (state) => schema.users.selectById(state, { id: "1" }),
@@ -97,10 +97,72 @@ const store = createStore({ schema, tasks: [api.register] });
 store.dispatch(fetchUsers());
 ```
 
+Use `tasks` to register APIs and other long-lived operations at startup.
+`store.run()` is useful when you need to run an operation directly in the
+store's scope, for example in a test.
+
+# Schema-owned storage
+
+Use `createSchema` for Immer, or `createNativeSchema` for a backend with its
+own transactions. Pass the resulting schema directly to `createStore`. A
+registry combines independent snapshots and must include a `default` entry.
+That entry can be any schema. Immer-backed helpers such as `store.update`,
+`updateStore`, and the built-in cache and loader writes need an Immer default.
+
+```ts
+const ui = createSchema({ counter: slice.num() }, { namespace: "default" });
+const store = createStore({ schema: { default: ui, folders: yjsSchema } });
+// store.getState() is { default: { counter: 0 }, folders: ... }
+```
+
+`createStore` seeds the initial snapshot from each schema's `initialState` and
+installs its typed `snapshotSlot` in plain Effection context. A custom schema
+only needs defaults and `createSnapshotSlot<State>()`.
+Its operations can use `yield* expectSnapshotSlot(schema.snapshotSlot)` to
+read or replace that schema's snapshot. `replaceSnapshot(next)` makes new state
+readable immediately; `notify()` can be batched separately. A caller-supplied
+scope should belong to just one store.
+
+Use `createNativeSchema(slices, open)` if you also want typed `schema.update()`
+and slice helpers. The store automatically runs the schema's initializer after
+setting up context. `open(initial, scope)` can return the adapter directly or
+yield an Effection operation that prepares it, for example by restoring a
+persisted document. The schema publishes the first snapshot and observes later
+changes until the store scope ends. Startup tasks run alongside schema
+initialization; StarFX does not buffer actions during startup.
+
+`schema.update()` waits for that native schema to open. If a handler needs the
+restored snapshot to decide what to write, call `yield* schema.ready()` before
+reading it. From JavaScript, await `store.run(schema.ready)` and check its
+result before mounting a view that needs that snapshot. A failed open rejects
+waits and writes for that schema without blocking unrelated tasks or schemas.
+For custom startup without `createNativeSchema`, the registered snapshot slot
+exposes the same schema-local wait as `slot.ready`. A custom `initialize`
+callback runs without `this`; use a closure or the active store context.
+
+An adapter can start reading persisted data during `open` and finish applying
+it before returning. This lets independent reads overlap without exposing a
+document to writes that the initial restore could overwrite. Restore directly
+into the backend here; calling the same schema's `update()` during its `open`
+would wait on itself. The adapter returns `getSnapshot`, `subscribe`, and
+`write`. Immer is writable immediately; if you run its optional `rehydrate()`
+task, coordinate any work that needs the hydrated state with that task.
+In the [Yjs adapter](../../examples/yjs/src/store/schema.ts),
+`subscribe` observes local and peer changes, and `write` runs a list of typed
+operations in one Yjs transaction. The native adapter can still use a single
+`subscribe(listener)` callback: `createNativeSchema` forwards the new snapshot
+and notifies the store together. StarFX reuses unchanged namespace references
+and never puts native snapshots through Immer. Selectors read only their input;
+an old snapshot remains an old snapshot. Use `createStore({ schema: yjsSchema })`
+for a flat snapshot, or a registry for namespaced snapshots.
+
+The adapter owns native synchronization and durability. Immer middleware remains
+available for its existing patch, batching and persistence pipeline. Native
+events do not go through that middleware.
+
 # How to update state
 
-There are **two** common ways to update state, each with varying degrees of
-type safety:
+For Immer, use `schema.update`, `store.update`, or `updateStore`:
 
 ```ts
 import { updateStore } from "starfx";
@@ -115,12 +177,12 @@ function*() {
 
 `schema.update` has the highest type safety because it knows your state shape.
 `updateStore` is more generic and the user will have to provide types to it
-manually. For lower-level integration, the store also exposes `setState([...])`
-directly.
+manually. In a registry, `store.update` and `updateStore` target the default
+Immer namespace. Use the named schema's `update` for other namespaces.
 
 # Updater function
 
-`schema.update` expects one or many state updater functions. An updater function
+An Immer schema's `update` expects one or many state updater functions. An updater function
 receives the state as a function parameter. Any mutations to the `state`
 parameter will be applied to the app's state using
 [immer](https://github.com/immerjs/immer).

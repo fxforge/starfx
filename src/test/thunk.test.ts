@@ -1,11 +1,5 @@
 import { API_ACTION_PREFIX } from "../action.js";
-import type {
-  CreateAction,
-  CreateActionWithPayload,
-  Next,
-  Operation,
-  ThunkCtx,
-} from "../index.js";
+import type { Next, Operation, ThunkCtx } from "../index.js";
 import {
   call,
   createThunks,
@@ -145,10 +139,8 @@ test("when create a query fetch pipeline - execute all middleware and save to re
   const fetchUsers = api.create("/users", { supervisor: takeEvery });
 
   const schema = createSchema({
-    cache: slice.table(),
-    loaders: slice.loaders(),
-    users: slice.table<User>({ empty: { id: "", name: "", email: "" } }),
-    tickets: slice.table<Ticket>({ empty: { id: "", name: "" } }),
+    users: slice.table<User>(),
+    tickets: slice.table<Ticket>(),
   });
   const store = createStore({ schema });
   store.run(api.register);
@@ -156,8 +148,6 @@ test("when create a query fetch pipeline - execute all middleware and save to re
   store.dispatch(fetchUsers());
 
   expect(store.getState()).toEqual({
-    cache: {},
-    loaders: {},
     users: { [mockUser.id]: deserializeUser(mockUser) },
     tickets: {},
   });
@@ -189,18 +179,14 @@ test("when providing a generator the to api.create function - should call that g
   );
 
   const schema = createSchema({
-    cache: slice.table(),
-    loaders: slice.loaders(),
-    users: slice.table<User>({ empty: { id: "", name: "", email: "" } }),
-    tickets: slice.table<Ticket>({ empty: { id: "", name: "" } }),
+    users: slice.table<User>(),
+    tickets: slice.table<Ticket>(),
   });
   const store = createStore({ schema });
   store.run(api.register);
 
   store.dispatch(fetchTickets());
   expect(store.getState()).toEqual({
-    cache: {},
-    loaders: {},
     users: { [mockUser.id]: deserializeUser(mockUser) },
     tickets: { [mockTicket.id]: deserializeTicket(mockTicket) },
   });
@@ -279,7 +265,7 @@ test("error inside endpoint mdw", () => {
   );
 
   const store = createStore({
-    schema: createSchema(),
+    schema: createSchema({ users: slice.table<User>() }),
   });
   store.run(query.register);
   store.dispatch(fetchUsers());

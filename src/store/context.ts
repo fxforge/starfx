@@ -1,37 +1,46 @@
 import {
   type Channel,
-  type Operation,
   createChannel,
   createContext,
+  type Operation,
 } from "effection";
 import type { AnyAction, AnyState } from "../types.js";
+import type { Schema } from "./schema/binding.js";
 import type {
   AnyFxSchema,
-  FxSchema,
+  draftUpdates,
   FxStore,
-  MergeSchemaRegistryMaps,
-  SchemaMap,
-  SchemaMapOf,
+  RegistryStore,
+  SingleSchemaStore,
   StoreSchemaRegistry,
-  StoreUpdater,
 } from "./types.js";
 
 type StoreContextValue = Omit<
-  FxStore<SchemaMap, StoreSchemaRegistry<AnyFxSchema>>,
-  "getState" | "setState" | "replaceReducer" | "getInitialState"
+  FxStore<AnyState>,
+  | "schema"
+  | "schemas"
+  | "getState"
+  | "replaceReducer"
+  | "getInitialState"
+  | "update"
+  | "reset"
 > & {
+  schema: Schema;
+  schemas: Record<string, Schema>;
+  update?: AnyFxSchema[typeof draftUpdates];
+  reset?: AnyFxSchema["reset"];
   getState: () => AnyState;
-  setState: (upds: StoreUpdater<AnyState>[]) => unknown;
+  getDefaultState: () => AnyState;
   replaceReducer: (r: (s: AnyState, a: AnyAction) => AnyState) => void;
   getInitialState: () => AnyState;
 };
 
-type StoreTypeHint = AnyFxSchema | StoreSchemaRegistry;
+type StoreTypeHint = Schema | StoreSchemaRegistry;
 
-type StoreFromTypeHint<T> = [T] extends [StoreSchemaRegistry]
-  ? FxStore<MergeSchemaRegistryMaps<T>, T>
-  : [T] extends [FxSchema]
-    ? FxStore<SchemaMapOf<T>, StoreSchemaRegistry<T>>
+type StoreFromTypeHint<T> = T extends Schema
+  ? SingleSchemaStore<T>
+  : T extends StoreSchemaRegistry
+    ? RegistryStore<T>
     : StoreContextValue;
 
 /**
@@ -83,10 +92,10 @@ export const StoreContext = createContext<StoreContextValue>("starfx:store");
  * ```
  *
  */
+export function expectStore(): Operation<StoreContextValue>;
 export function expectStore<T extends StoreTypeHint>(): Operation<
   StoreFromTypeHint<T>
 >;
-export function expectStore(): Operation<StoreContextValue>;
-export function* expectStore<T extends StoreTypeHint>() {
-  return (yield* StoreContext.expect()) as StoreFromTypeHint<T>;
+export function* expectStore(): Operation<unknown> {
+  return yield* StoreContext.expect();
 }

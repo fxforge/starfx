@@ -1,7 +1,7 @@
 import { Err, Ok, type Operation, type Result } from "effection";
-import type { Draft } from "immer";
 import type { AnyState, Next } from "../types.js";
-import { select, updateStore } from "./fx.js";
+import { expectStore } from "./context.js";
+import { updateStore } from "./fx.js";
 import type { UpdaterCtx } from "./types.js";
 
 /**
@@ -112,7 +112,8 @@ export function shallowReconciler<S extends AnyState>(
  *
  * @example Basic setup
  * ```ts
- * import { createPersistor, createLocalStorageAdapter } from 'starfx';
+ * import { createPersistor, createLocalStorageAdapter, createStore, shallowReconciler } from 'starfx';
+ * import { schema } from './schema';
  *
  * const persistor = createPersistor({
  *   adapter: createLocalStorageAdapter(),
@@ -121,8 +122,13 @@ export function shallowReconciler<S extends AnyState>(
  *   reconciler: shallowReconciler,
  * });
  *
- * // In your app initialization
- * store.run(persistor.rehydrate);
+ * const store = createStore({
+ *   schema,
+ *   tasks: [function* rehydrate() {
+ *     const result = yield* persistor.rehydrate();
+ *     if (!result.ok) console.error(result.error);
+ *   }],
+ * });
  * ```
  */
 export function createPersistor<S extends AnyState>({
@@ -148,15 +154,16 @@ export function createPersistor<S extends AnyState>({
       }
     }
 
-    const state = yield* select((s) => s);
-    const nextState = reconciler(state as S, stateFromStorage);
-    yield* updateStore<S>((st) => {
-      const draft = st as Draft<S>;
-      const stateObj = draft as unknown as { [K in keyof S]: S[K] };
-
-      for (const key of Object.keys(nextState) as Array<keyof S>) {
-        stateObj[key] = nextState[key];
-      }
+    const store = yield* expectStore();
+    const nextState = reconciler(
+      store.getDefaultState() as S,
+      stateFromStorage,
+    );
+    yield* updateStore<S>((state) => {
+      const draft = state as unknown as S;
+      Object.keys(nextState).forEach((key: keyof S) => {
+        draft[key] = nextState[key];
+      });
     });
 
     return Ok(undefined);
@@ -185,9 +192,10 @@ export function persistStoreMdw<S extends AnyState>({
   key,
   transform,
 }: PersistProps<S>) {
-  return function* (_: UpdaterCtx<S>, next: Next) {
+  return function* (ctx: Pick<UpdaterCtx<S>, "getState">, next: Next) {
     yield* next();
-    const state = yield* select((s: S) => s);
+    const state =
+      ctx.getState?.() ?? ((yield* expectStore()).getDefaultState() as S);
 
     let transformedState: Partial<S> = state;
     if (transform) {

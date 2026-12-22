@@ -2,24 +2,14 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import { createStore, take } from "starfx";
 import { Provider } from "starfx/react";
-import { api, initialState, schema } from "./api.js";
+import { api, schema } from "./api.js";
 import { App } from "./app.jsx";
 
 init();
 
 function init() {
-  const store = createStore({ initialState });
+  const store = createStore({ schema, tasks: [logger, api.register] });
   window.fx = store;
-
-  store.run([
-    function* logger() {
-      while (true) {
-        const action = yield* take("*");
-        console.log("action", action);
-      }
-    },
-    api.register,
-  ]);
 
   ReactDOM.createRoot(document.getElementById("root")).render(
     <React.StrictMode>
@@ -28,4 +18,11 @@ function init() {
       </Provider>
     </React.StrictMode>,
   );
+}
+
+function* logger() {
+  while (true) {
+    const action = yield* take("*");
+    console.log("action", action);
+  }
 }

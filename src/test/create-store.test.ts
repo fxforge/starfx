@@ -78,7 +78,7 @@ test("should reject missing schema configuration", () => {
   ).toThrow("At least one schema must be provided.");
 });
 
-test("should keep base schema typing while merging store state across schemas", () => {
+test("should namespace store state across schemas", () => {
   const baseSchema = createSchema({
     users: slice.table<{ id: string; name: string }>(),
   });
@@ -97,8 +97,10 @@ test("should keep base schema typing while merging store state across schemas", 
   void readMetadataFromBaseSchema;
 
   const state = store.getState();
-  expectTypeOf(state.users).toEqualTypeOf<BaseState["users"]>();
-  expectTypeOf(state.metadata).toEqualTypeOf<MetadataState["metadata"]>();
+  expectTypeOf(state.default.users).toEqualTypeOf<BaseState["users"]>();
+  expectTypeOf(state.metadata.metadata).toEqualTypeOf<
+    MetadataState["metadata"]
+  >();
 });
 
 test("should require default in schema registries", () => {
@@ -130,11 +132,13 @@ test("should keep multi-schema typing for schema registry variables", () => {
   void readMetadataFromBaseSchema;
 
   const state = store.getState();
-  expectTypeOf(state.users).toEqualTypeOf<BaseState["users"]>();
-  expectTypeOf(state.metadata).toEqualTypeOf<MetadataState["metadata"]>();
+  expectTypeOf(state.default.users).toEqualTypeOf<BaseState["users"]>();
+  expectTypeOf(state.metadata.metadata).toEqualTypeOf<
+    MetadataState["metadata"]
+  >();
 });
 
-test("expectStore should preserve merged state for schema registries", () => {
+test("expectStore should preserve namespaced state for schema registries", () => {
   const baseSchema = createSchema({
     users: slice.table<{ id: string; name: string }>(),
   });
@@ -147,8 +151,10 @@ test("expectStore should preserve merged state for schema registries", () => {
     const runtimeStore = yield* expectStore<typeof schema>();
     const state = runtimeStore.getState();
 
-    expectTypeOf(state.users).toEqualTypeOf<BaseState["users"]>();
-    expectTypeOf(state.metadata).toEqualTypeOf<MetadataState["metadata"]>();
+    expectTypeOf(state.default.users).toEqualTypeOf<BaseState["users"]>();
+    expectTypeOf(state.metadata.metadata).toEqualTypeOf<
+      MetadataState["metadata"]
+    >();
   }
 
   void operation;

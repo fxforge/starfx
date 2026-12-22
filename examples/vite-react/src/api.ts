@@ -1,6 +1,6 @@
 import { createApi, createSchema, mdw, slice } from "starfx";
-import { guessAge } from "./age-guess";
 import { createTypedHooks } from "starfx/react";
+import { guessAge } from "./age-guess";
 
 interface User {
   id: string;
@@ -51,4 +51,3 @@ export const fetchUsers = api.get<never, Omit<User, "age">[]>(
 );
 
 export const { useSelector } = createTypedHooks(schema);
-

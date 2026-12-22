@@ -1,5 +1,5 @@
 import { createStore, updateStore } from "../../../store/index.js";
-import { createSchema } from "../../../store/schema.js";
+import { createSchema } from "../../../store/schema/index.js";
 import { createObj } from "../../../store/slice/obj.js";
 import { expect, test } from "../../../test.js";
 

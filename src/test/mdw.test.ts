@@ -29,6 +29,29 @@ const emptyUser: User = { id: "", name: "", email: "" };
 const mockUser: User = { id: "1", name: "test", email: "test@test.com" };
 const mockUser2: User = { id: "2", name: "two", email: "two@test.com" };
 
+test("loader middleware accepts a compatible slice without checking its identity", async () => {
+  const schema = createSchema();
+  const other = createSchema({ loaders: slice.loaders() });
+  const store = createStore({ schema });
+  const loader = mdw.loader({ loaders: other.loaders });
+  let status: string | undefined;
+  const result = await store.run(() =>
+    loader(
+      { ...({ name: "task", key: "task-key" } as ThunkCtx), loader: null },
+      function* () {
+        status = schema.loaders.selectById(store.getState(), {
+          id: "task",
+        }).status;
+      },
+    ),
+  );
+  if (!result.ok) throw result.error;
+  expect(status).toBe("loading");
+  expect(
+    schema.loaders.selectById(store.getState(), { id: "task" }).status,
+  ).toBe("success");
+});
+
 const jsonBlob = (data: unknown) => {
   return JSON.stringify(data);
 };
@@ -517,13 +540,12 @@ test("errorHandler", () => {
   );
 
   const store = createStore({
-    schema: createSchema(),
+    schema: createSchema({ users: slice.table<User>() }),
   });
   store.run(query.register);
   store.dispatch(fetchUsers());
   expect(store.getState()).toEqual({
-    cache: {},
-    loaders: {},
+    users: {},
   });
   expect(a).toEqual(2);
 });

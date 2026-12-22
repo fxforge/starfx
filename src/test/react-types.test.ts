@@ -1,13 +1,15 @@
+/** biome-ignore-all lint/correctness/noComponentHookFactories: Local functions are never rendered; they exercise hook inference. */
 import type { ReactElement } from "react";
-import { describe, expectTypeOf, test } from "vitest";
+import { useSelector as useReduxSelector } from "react-redux";
+import { describe, expect, expectTypeOf, test } from "vitest";
 import type { ThunkAction } from "../query/index.js";
 import {
+  createTypedHooks,
   Provider,
   type UseApiAction,
   type UseApiProps,
   type UseApiSimpleProps,
   type UseCacheResult,
-  createTypedHooks,
   useApi,
   useCache,
   useLoader,
@@ -24,7 +26,7 @@ import type {
   ObjOutput,
   TableOutput,
 } from "../store/slice/index.js";
-import type { FxSchema, FxStore } from "../store/types.js";
+import type { FxSchema, FxStore, SliceFromSchema } from "../store/types.js";
 import type {
   ActionFn,
   ActionFnWithPayload,
@@ -52,6 +54,10 @@ declare const refreshUsersAction: ActionFn;
 
 describe("react hook types", () => {
   describe("global hooks without schema hints", () => {
+    test("useSelector re-exports the React-Redux hook", () => {
+      expect(useSelector).toBe(useReduxSelector);
+    });
+
     test("typed schema/store creation works with react-facing types", () => {
       const schema = createSchema({
         cache: slice.table<AnyState>(),
@@ -62,12 +68,12 @@ describe("react hook types", () => {
       const store = createStore({ schema });
 
       expectTypeOf(schema).toExtend<FxSchema<AppMap>>();
-      expectTypeOf(store).toExtend<FxStore<AppMap>>();
+      expectTypeOf(store).toExtend<FxStore<SliceFromSchema<AppMap>>>();
     });
 
     test("bare useSelector works with schema selectors", () => {
       const schema = createSchema({
-        cache: slice.cache(),
+        cache: slice.table<AnyState>(),
         loaders: slice.loaders(),
         metadata: slice.obj<Metadata>({}),
         users: slice.table<User>(),
@@ -105,9 +111,17 @@ describe("react hook types", () => {
   });
 
   describe("schema-bound typed hooks", () => {
+    test("useCache is available for the default schema", () => {
+      const hooks = createTypedHooks(createSchema());
+      const useUsers = () => hooks.useCache(fetchUsersAction);
+      expectTypeOf(useUsers).returns.toEqualTypeOf<
+        UseCacheResult<User[], typeof fetchUsersAction>
+      >();
+    });
+
     test("useSelector exposes schema state to userland", () => {
       const schema = createSchema({
-        cache: slice.cache(),
+        cache: slice.table<AnyState>(),
         loaders: slice.loaders(),
         metadata: slice.obj<Metadata>({}),
         users: slice.table<User>(),
@@ -125,7 +139,7 @@ describe("react hook types", () => {
 
     test("createTypedHooks infers all hook state from schema input", () => {
       const schema = createSchema({
-        cache: slice.cache(),
+        cache: slice.table<AnyState>(),
         loaders: slice.loaders(),
         metadata: slice.obj<Metadata>({}),
         users: slice.table<User>(),
@@ -154,8 +168,15 @@ describe("react hook types", () => {
       });
 
       const renderProvider = () => Provider({ store, children: null });
+      const renderWithSchema = () => Provider({ store, schema: baseSchema });
 
       expectTypeOf(renderProvider).returns.toEqualTypeOf<ReactElement>();
+      expectTypeOf(renderWithSchema).returns.toEqualTypeOf<ReactElement>();
+
+      expectTypeOf(() => {
+        // @ts-expect-error The override must match the store's default schema type.
+        return Provider({ store, schema: metadataSchema });
+      }).returns.toEqualTypeOf<ReactElement>();
     });
   });
 
@@ -183,18 +204,30 @@ describe("react hook types", () => {
 
     test("useStore returns typed store", () => {
       const useTypedStore = () => useStore<AppMap>();
-      expectTypeOf(useTypedStore).returns.toEqualTypeOf<FxStore<AppMap>>();
+      expectTypeOf(useTypedStore).returns.toEqualTypeOf<
+        FxStore<SliceFromSchema<AppMap>>
+      >();
     });
 
     test("useSelector supports explicit state and selected generics", () => {
       const useUsers = () =>
-        useSelector<AppMap, Record<string | number, User>>(
+        useSelector<SliceFromSchema<AppMap>, Record<string | number, User>>(
           (state) => state.users,
         );
 
       expectTypeOf(useUsers).returns.toEqualTypeOf<
         Record<string | number, User>
       >();
+    });
+
+    test("useSelector.withTypes accepts a namespaced root snapshot", () => {
+      const schema = createSchema({ count: slice.num() });
+      const store = createStore({ schema: { default: schema } });
+      const useAppSelector =
+        useSelector.withTypes<ReturnType<typeof store.getState>>();
+      const useCount = () => useAppSelector((state) => state.default.count);
+
+      expectTypeOf(useCount).returns.toEqualTypeOf<number>();
     });
 
     test("hooks support explicit schema hints when used directly", () => {

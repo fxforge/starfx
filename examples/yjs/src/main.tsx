@@ -1,27 +1,30 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
-import { Provider } from "starfx/react";
 import { createStore, take } from "starfx";
-import { thunks, schema } from "./thunks.js";
+import { Provider } from "starfx/react";
 import App from "./App.js";
+import { folders, metadata } from "./store/schema.js";
+import { thunks } from "./thunks.js";
 import "./index.css";
 
 init();
 
-function init() {
+async function init() {
   const store = createStore({
-    schema,
+    schema: { default: metadata, folders },
     tasks: [logger, thunks.register],
   });
-  // makes `fx` available in devtools
-  (window as any).fx = store;
-
-  ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
+  // Thunk registration is a task; wait here only for the first storage snapshot.
+  const started = await store.run(folders.ready);
+  if (!started.ok) throw started.error;
+  const root = document.getElementById("root");
+  if (!root) throw new Error("Missing app root");
+  ReactDOM.createRoot(root).render(
     <React.StrictMode>
       <Provider store={store}>
-        <App id="1" />
+        <App />
       </Provider>
-    </React.StrictMode>
+    </React.StrictMode>,
   );
 }
 

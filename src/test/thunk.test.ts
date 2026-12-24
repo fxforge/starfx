@@ -139,8 +139,8 @@ test("when create a query fetch pipeline - execute all middleware and save to re
   const fetchUsers = api.create("/users", { supervisor: takeEvery });
 
   const schema = createSchema({
-    users: slice.table<User>(),
-    tickets: slice.table<Ticket>(),
+    users: slice.table<User>()("users"),
+    tickets: slice.table<Ticket>()("tickets"),
   });
   const store = createStore({ schema });
   store.run(api.register);
@@ -179,8 +179,8 @@ test("when providing a generator the to api.create function - should call that g
   );
 
   const schema = createSchema({
-    users: slice.table<User>(),
-    tickets: slice.table<Ticket>(),
+    users: slice.table<User>()("users"),
+    tickets: slice.table<Ticket>()("tickets"),
   });
   const store = createStore({ schema });
   store.run(api.register);
@@ -265,7 +265,7 @@ test("error inside endpoint mdw", () => {
   );
 
   const store = createStore({
-    schema: createSchema({ users: slice.table<User>() }),
+    schema: createSchema({ users: slice.table<User>()("users") }),
   });
   store.run(query.register);
   store.dispatch(fetchUsers());

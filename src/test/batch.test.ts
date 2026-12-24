@@ -10,8 +10,8 @@ import { expect, test } from "../test.js";
 test("should batch notify subscribers based on mdw", async () => {
   const schema = createSchema(
     {
-      cache: slice.table({ empty: {} }),
-      loaders: slice.loaders(),
+      cache: slice.table({ empty: {} })("cache"),
+      loaders: slice.loaders()("loaders"),
     },
     { middleware: [createBatchMdw(queueMicrotask)] },
   );
@@ -39,7 +39,7 @@ test("should batch notify subscribers based on mdw", async () => {
 test("publishes each namespace snapshot before a batched notification", async () => {
   const published: boolean[] = [];
   const schema = createSchema(
-    { count: slice.num() },
+    { count: slice.num()("count") },
     {
       middleware: [
         function* (ctx, next) {
@@ -51,7 +51,7 @@ test("publishes each namespace snapshot before a batched notification", async ()
       ],
     },
   );
-  const metadata = createSchema({ count: slice.num() });
+  const metadata = createSchema({ count: slice.num()("count") });
   const store = createStore({ schema: { default: schema, metadata } });
   const initial = store.getState();
   const observed: ReturnType<typeof store.getState>[] = [];

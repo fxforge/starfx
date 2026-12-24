@@ -286,7 +286,7 @@ describe("slice.table types", () => {
 describe("slice.loaders types", () => {
   test("loader metadata survives schema registration", () => {
     const schema = createSchema({
-      loaders: slice.loaders<{ retries: number }>(),
+      loaders: slice.loaders<{ retries: number }>()("loaders"),
     });
     const read = () =>
       schema.loaders.selectById(schema.initialState, { id: "task" }).meta;
@@ -344,14 +344,14 @@ describe("slice.loaders types", () => {
 describe("createSchema types", () => {
   test("schema infers state type from slices", () => {
     const schema = createSchema({
-      users: slice.table<User>({ empty: emptyUser }),
-      posts: slice.table<Post>(),
-      token: slice.str(),
-      counter: slice.num(),
-      isDarkMode: slice.any<boolean>(false),
-      currentUser: slice.obj<User>(emptyUser),
-      cache: slice.table({ empty: {} }),
-      loaders: slice.loaders(),
+      users: slice.table<User>({ empty: emptyUser })("users"),
+      posts: slice.table<Post>()("posts"),
+      token: slice.str()("token"),
+      counter: slice.num()("counter"),
+      isDarkMode: slice.any<boolean>(false)("isDarkMode"),
+      currentUser: slice.obj<User>(emptyUser)("currentUser"),
+      cache: slice.table({ empty: {} })("cache"),
+      loaders: slice.loaders()("loaders"),
     });
 
     // Schema should have the correct slice outputs
@@ -364,11 +364,11 @@ describe("createSchema types", () => {
 
   test("schema initialState has correct shape", () => {
     const schema = createSchema({
-      users: slice.table<User>(),
-      token: slice.str("default"),
-      counter: slice.num(10),
-      cache: slice.table({ empty: {} }),
-      loaders: slice.loaders(),
+      users: slice.table<User>()("users"),
+      token: slice.str("default")("token"),
+      counter: slice.num(10)("counter"),
+      cache: slice.table({ empty: {} })("cache"),
+      loaders: slice.loaders()("loaders"),
     });
 
     expectTypeOf(schema.initialState).toHaveProperty("users");
@@ -390,9 +390,9 @@ describe("createSchema types", () => {
 
   test("schema update accepts store updater", () => {
     const schema = createSchema({
-      counter: slice.num(),
-      cache: slice.table({ empty: {} }),
-      loaders: slice.loaders(),
+      counter: slice.num()("counter"),
+      cache: slice.table({ empty: {} })("cache"),
+      loaders: slice.loaders()("loaders"),
     });
 
     // update should accept the slice updater functions
@@ -401,9 +401,9 @@ describe("createSchema types", () => {
 
   test("schema custom slices are directly accessible", () => {
     const schema = createSchema({
-      metadata: slice.obj<Record<string, string>>({}),
-      cache: slice.table({ empty: {} }),
-      loaders: slice.loaders(),
+      metadata: slice.obj<Record<string, string>>({})("metadata"),
+      cache: slice.table({ empty: {} })("cache"),
+      loaders: slice.loaders()("loaders"),
     });
 
     // Repro case for downstream React usage:
@@ -415,9 +415,9 @@ describe("createSchema types", () => {
 
   test("failure: broad FxMap annotation drops custom slice typing", () => {
     const slices: FxMap = {
-      metadata: slice.obj<Record<string, string>>({}),
-      cache: slice.table({ empty: {} }),
-      loaders: slice.loaders(),
+      metadata: slice.obj<Record<string, string>>({})("metadata"),
+      cache: slice.table({ empty: {} })("cache"),
+      loaders: slice.loaders()("loaders"),
     };
     const schema = createSchema(slices);
 
@@ -429,9 +429,9 @@ describe("createSchema types", () => {
   test("schema keeps custom slice typing with typed middleware", () => {
     const schema = createSchema(
       {
-        metadata: slice.obj({ name: "Default", lastUpdated: "" }),
-        cache: slice.table({ empty: {} }),
-        loaders: slice.loaders(),
+        metadata: slice.obj({ name: "Default", lastUpdated: "" })("metadata"),
+        cache: slice.table({ empty: {} })("cache"),
+        loaders: slice.loaders()("loaders"),
       },
       {
         middleware: [
@@ -459,10 +459,10 @@ describe("state parameter inference", () => {
     // The state parameter S should be inferred correctly from the schema
 
     const schema = createSchema({
-      users: slice.table<User>({ empty: emptyUser }),
-      counter: slice.num(),
-      cache: slice.table({ empty: {} }),
-      loaders: slice.loaders(),
+      users: slice.table<User>({ empty: emptyUser })("users"),
+      counter: slice.num()("counter"),
+      cache: slice.table({ empty: {} })("cache"),
+      loaders: slice.loaders()("loaders"),
     });
 
     // These should all type-check correctly
@@ -526,10 +526,10 @@ describe("advanced type scenarios", () => {
 
   test("multiple tables with different entity types", () => {
     const schema = createSchema({
-      users: slice.table<User>({ empty: emptyUser }),
-      posts: slice.table<Post>({ empty: { id: "", title: "", authorId: "" } }),
-      cache: slice.table({ empty: {} }),
-      loaders: slice.loaders(),
+      users: slice.table<User>({ empty: emptyUser })("users"),
+      posts: slice.table<Post>({ empty: { id: "", title: "", authorId: "" } })("posts"),
+      cache: slice.table({ empty: {} })("cache"),
+      loaders: slice.loaders()("loaders"),
     });
 
     // Each table should maintain its own entity type

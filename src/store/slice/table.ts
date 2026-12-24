@@ -1,6 +1,6 @@
 import type { Draft, Immutable } from "immer";
 import type { IdProp } from "../../types.js";
-import type { BaseSchema, SliceState } from "../types.js";
+import type { BaseSchema, SliceDefinition, SliceState } from "../types.js";
 import { type KeyedActions, keyDraftAction } from "./draft-writes.js";
 import {
   memoizeTableSelectors,
@@ -75,7 +75,7 @@ export interface TableOutput<
   Entity = unknown,
   Key extends string = string,
   Found = Immutable<Entity> | undefined,
-> extends BaseSchema<Record<IdProp, Entity>>,
+> extends BaseSchema<Record<IdProp, Entity>, Key>,
     KeyedActions<TableActions<Entity>, Key>,
     TableSelectors<Entity, Found> {
   schema: "table";
@@ -104,7 +104,9 @@ export function createTable<Entity = unknown, Key extends string = string>({
   empty?: Entity | (() => Entity);
 }): TableOutput<Entity, Key> {
   const selectors = tableSelectors(
+    // biome-ignore lint/nursery/noUnsafeTypeAssertion: the generic slice key isn't in TableSelectorState.
     (state: TableSelectorState) => state[name] as Immutable<TableData<Entity>>,
+    // biome-ignore lint/nursery/noUnsafeTypeAssertion: the selector's immutable row type differs from input.
     empty as EntityOrFactory<Immutable<Entity>> | undefined,
   );
 
@@ -112,10 +114,12 @@ export function createTable<Entity = unknown, Key extends string = string>({
     add: (entities) => (state) => {
       const table = state[name];
       Object.keys(entities).forEach((id) => {
+        // biome-ignore lint/nursery/noUnsafeTypeAssertion: Immer maps generic entity rows to draft rows.
         table[id] = entities[id] as Draft<TableData<Entity>>[string];
       });
     },
     set: (entities) => (state) => {
+      // biome-ignore lint/nursery/noUnsafeTypeAssertion: Immer maps generic table data to a draft shape.
       state[name] = entities as Draft<TableData<Entity>>;
     },
     remove: (ids) => (state) => {
@@ -127,7 +131,9 @@ export function createTable<Entity = unknown, Key extends string = string>({
     patch: (entities) => (state) => {
       const table = state[name];
       Object.keys(entities).forEach((id) => {
+        // biome-ignore lint/nursery/noUnsafeTypeAssertion: generic indexed draft lookup loses the entity type.
         const row = table[id] as Entity | undefined;
+        // biome-ignore lint/nursery/noUnsafeTypeAssertion: Immer's recursive draft transform isn't inferred here.
         table[id] = { ...row, ...entities[id] } as Draft<
           TableData<Entity>
         >[string];
@@ -136,11 +142,14 @@ export function createTable<Entity = unknown, Key extends string = string>({
     merge: (entities) => (state) => {
       const table = state[name];
       Object.keys(entities).forEach((id) => {
+        // biome-ignore lint/nursery/noUnsafeTypeAssertion: merge intentionally traverses generic entity fields.
         const entity = entities[id] as Record<string, unknown>;
+        // biome-ignore lint/nursery/noUnsafeTypeAssertion: merge intentionally traverses generic draft fields.
         const row = table[id] as Record<string, unknown>;
         Object.keys(entity).forEach((prop) => {
           const val = entity[prop];
           if (Array.isArray(val)) {
+            // biome-ignore lint/nursery/noUnsafeTypeAssertion: arrays are appended only after runtime narrowing.
             (row[prop] as unknown[]).push(...val);
           } else {
             row[prop] = val;
@@ -149,6 +158,7 @@ export function createTable<Entity = unknown, Key extends string = string>({
       });
     },
     reset: () => (state) => {
+      // biome-ignore lint/nursery/noUnsafeTypeAssertion: Immer maps generic table data to a draft shape.
       state[name] = initialState as Draft<TableData<Entity>>;
     },
   };
@@ -257,6 +267,10 @@ export function table<Entity = unknown>(
   } = {},
 ): <Key extends string>(name: Key) => TableOutput<Entity, Key> {
   const { initialState, empty } = options;
-  return <Key extends string>(name: Key) =>
-    createTable<Entity, Key>({ name, empty, initialState });
+  return (<Key extends string>(name: Key) =>
+    createTable<Entity, Key>({
+      name,
+      empty,
+      initialState,
+    })) satisfies SliceDefinition;
 }

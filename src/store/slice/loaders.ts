@@ -6,7 +6,7 @@ import type {
   LoaderPayload,
   LoaderState,
 } from "../../types.js";
-import type { BaseSchema } from "../types.js";
+import type { BaseSchema, SliceDefinition } from "../types.js";
 import { type KeyedActions, keyDraftAction } from "./draft-writes.js";
 
 interface PropId {
@@ -50,6 +50,7 @@ export function defaultLoaderItem<M extends AnyState = AnyState>(
     message: "",
     lastRun: 0,
     lastSuccess: 0,
+    // biome-ignore lint/nursery/noUnsafeTypeAssertion: empty metadata is the generic default before overrides.
     meta: {} as M,
     ...li,
   };
@@ -165,7 +166,7 @@ export interface LoaderActions<M extends AnyState = AnyState> {
 export interface LoaderOutput<
   M extends AnyState = AnyState,
   Key extends string = string,
-> extends BaseSchema<LoaderTable<M>>,
+> extends BaseSchema<LoaderTable<M>, Key>,
     KeyedActions<LoaderActions<M>, Key>,
     LoaderSelectors<M> {
   schema: "loader";
@@ -194,40 +195,48 @@ export const createLoaders = <
   initialState?: LoaderTable<M>;
 }): LoaderOutput<M, Key> => {
   const selectors = loaderSelectors<M>(
+    // biome-ignore lint/nursery/noUnsafeTypeAssertion: this generic slice key isn't represented in LoaderStateView.
     (state) => state[name] as Immutable<LoaderTable<M>>,
   );
 
   const actions: LoaderActions<M> = {
     start: (e) => (state) => {
       const table = state[name];
+      // biome-ignore lint/nursery/noUnsafeTypeAssertion: Immer's draft table exposes an unresolved indexed value.
       const loader = table[e.id] as LoaderItemState<M> | undefined;
       table[e.id] = defaultLoaderItem({
         ...loader,
         ...e,
         status: "loading",
         lastRun: ts(),
+        // biome-ignore lint/nursery/noUnsafeTypeAssertion: Immer makes nested metadata readonly in this generic.
       }) as Draft<LoaderTable<M>>[string];
     },
     success: (e) => (state) => {
       const table = state[name];
+      // biome-ignore lint/nursery/noUnsafeTypeAssertion: Immer's draft table exposes an unresolved indexed value.
       const loader = table[e.id] as LoaderItemState<M> | undefined;
       table[e.id] = defaultLoaderItem({
         ...loader,
         ...e,
         status: "success",
         lastSuccess: ts(),
+        // biome-ignore lint/nursery/noUnsafeTypeAssertion: Immer makes nested metadata readonly in this generic.
       }) as Draft<LoaderTable<M>>[string];
     },
     error: (e) => (state) => {
       const table = state[name];
+      // biome-ignore lint/nursery/noUnsafeTypeAssertion: Immer's draft table exposes an unresolved indexed value.
       const loader = table[e.id] as LoaderItemState<M> | undefined;
       table[e.id] = defaultLoaderItem({
         ...loader,
         ...e,
         status: "error",
+        // biome-ignore lint/nursery/noUnsafeTypeAssertion: Immer makes nested metadata readonly in this generic.
       }) as Draft<LoaderTable<M>>[string];
     },
     reset: () => (state) => {
+      // biome-ignore lint/nursery/noUnsafeTypeAssertion: Immer's generic draft mapping doesn't preserve this assignment.
       state[name] = initialState as Draft<LoaderTable<M>>;
     },
     resetByIds: (ids: string[]) => (state) => {
@@ -259,6 +268,6 @@ export const createLoaders = <
 export function loaders<M extends AnyState = AnyState>(
   initialState?: LoaderTable<M>,
 ) {
-  return <Key extends string>(name: Key) =>
-    createLoaders<M, Key>({ name, initialState });
+  return (<Key extends string>(name: Key) =>
+    createLoaders<M, Key>({ name, initialState })) satisfies SliceDefinition;
 }

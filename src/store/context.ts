@@ -7,7 +7,7 @@ import {
 import type { AnyAction, AnyState } from "../types.js";
 import type { Schema } from "./schema/binding.js";
 import type {
-  AnyFxSchema,
+  AnyImmerSchema,
   draftUpdates,
   FxStore,
   RegistryStore,
@@ -27,8 +27,8 @@ type StoreContextValue = Omit<
 > & {
   schema: Schema;
   schemas: Record<string, Schema>;
-  update?: AnyFxSchema[typeof draftUpdates];
-  reset?: AnyFxSchema["reset"];
+  update?: AnyImmerSchema[typeof draftUpdates];
+  reset?: AnyImmerSchema["reset"];
   getState: () => AnyState;
   getDefaultState: () => AnyState;
   replaceReducer: (r: (s: AnyState, a: AnyAction) => AnyState) => void;

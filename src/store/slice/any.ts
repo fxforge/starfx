@@ -1,5 +1,5 @@
 import type { Draft, Immutable } from "immer";
-import type { BaseSchema, SliceState } from "../types.js";
+import type { BaseSchema, SliceDefinition, SliceState } from "../types.js";
 import { type KeyedActions, keyDraftAction } from "./draft-writes.js";
 
 type AnyRootState<V> = SliceState<V>;
@@ -9,14 +9,14 @@ export interface AnyActions<V = unknown> {
   reset: () => (s: Draft<AnyRootState<V>>) => void;
 }
 
-export interface AnySelectors<V = unknown> {
-  select: (s: Record<string, unknown>) => Immutable<V>;
+export interface AnySelectors<V = unknown, Key extends string = string> {
+  select: (s: Record<Key, Immutable<V>>) => Immutable<V>;
 }
 
 export interface AnyOutput<V = unknown, Key extends string = string>
-  extends BaseSchema<V>,
+  extends BaseSchema<V, Key>,
     KeyedActions<AnyActions<V>, Key>,
-    AnySelectors<V> {
+    AnySelectors<V, Key> {
   schema: "any";
   initialState: V;
 }
@@ -37,9 +37,11 @@ export function createAny<V, Key extends string = string>({
 }): AnyOutput<V, Key> {
   const actions: AnyActions<V> = {
     set: (value) => (state) => {
+      // biome-ignore lint/nursery/noUnsafeTypeAssertion: dynamic slice key has a generic runtime value.
       state[name] = value as Draft<AnyRootState<V>>[string];
     },
     reset: () => (state) => {
+      // biome-ignore lint/nursery/noUnsafeTypeAssertion: dynamic slice key has a generic runtime value.
       state[name] = initialState as Draft<AnyRootState<V>>[string];
     },
   };
@@ -50,7 +52,7 @@ export function createAny<V, Key extends string = string>({
     initialState,
     set: keyed(actions.set),
     reset: keyed(actions.reset),
-    select: (state) => state[name] as Immutable<V>,
+    select: (state) => state[name],
   } satisfies AnyOutput<V, Key>;
 }
 
@@ -60,6 +62,6 @@ export function createAny<V, Key extends string = string>({
  * @param initialState - The initial value for the slice.
  */
 export function any<V>(initialState: V) {
-  return <Key extends string>(name: Key) =>
-    createAny<V, Key>({ name, initialState });
+  return (<Key extends string>(name: Key) =>
+    createAny<V, Key>({ name, initialState })) satisfies SliceDefinition;
 }

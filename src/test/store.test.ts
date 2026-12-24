@@ -66,10 +66,10 @@ const updateUser =
 
 const testSchema = (initialState: Partial<State> = {}) => {
   return createSchema({
-    users: slice.table<User>({ initialState: initialState.users ?? {} }),
-    theme: slice.str(initialState.theme ?? ""),
-    token: slice.str(initialState.token ?? ""),
-    dev: slice.any<boolean>(initialState.dev ?? false),
+    users: slice.table<User>({ initialState: initialState.users ?? {} })("users"),
+    theme: slice.str(initialState.theme ?? "")("theme"),
+    token: slice.str(initialState.token ?? "")("token"),
+    dev: slice.any<boolean>(initialState.dev ?? false)("dev"),
   });
 };
 
@@ -82,8 +82,8 @@ test("update store and receives update from channel `StoreUpdateContext`", async
         1: { id: "1", name: "testing" },
         2: { id: "2", name: "wow" },
       },
-    }),
-    dev: slice.any(false),
+    })("users"),
+    dev: slice.any(false)("dev"),
   });
   createStore({ scope, schema });
   let store: { getState(): unknown } | undefined;

@@ -6,9 +6,12 @@ import {
 } from "effection";
 import type { AnyState } from "../../types.js";
 import { StoreContext } from "../context.js";
-import type { SchemaMap, SliceFromSchema } from "../types.js";
-import { buildSlices } from "./build-slices.js";
-import { bindSchemaWrites } from "./writes.js";
+import type {
+  BoundSliceMap,
+  SchemaMap,
+  SliceDefinitionMap,
+  SliceFromSchema,
+} from "../types.js";
 
 export interface SnapshotSlot<S extends AnyState> {
   /** Wait for this store's registration of the schema to initialize. */
@@ -25,6 +28,17 @@ export interface Schema<S extends AnyState = AnyState> {
   readonly snapshotSlot: Context<SnapshotSlot<S>>;
   /** Optional finite startup operation factory, run once per store without a receiver. */
   readonly initialize?: (this: void) => Operation<void>;
+}
+
+/** Slice helpers and lifecycle shared by every schema backend. */
+export type SchemaWithSlices<O extends SchemaMap> = O &
+  Schema<SliceFromSchema<O>>;
+
+/** Backend-owned snapshot and write contract for custom schema constructors. */
+export interface SchemaStorage<S extends AnyState, Write> {
+  getSnapshot(): S;
+  subscribe(listener: () => void): () => void;
+  write(updates: readonly Write[]): Operation<void>;
 }
 
 let schemaId = 0;
@@ -53,13 +67,32 @@ export function* expectSnapshotSlot<S extends AnyState>(
   return readSnapshotSlot(store.getScope(), slot);
 }
 
+/**
+ * Bind slice definitions to their schema-map keys. Already-built slices are
+ * accepted for backend-specific constructors and migration compatibility.
+ */
+export function bindSlices<const O extends Record<string, unknown>>(
+  definitions: O & SliceDefinitionMap,
+): BoundSliceMap<O> {
+  const entries = Object.entries(definitions).map(([key, definition]) => {
+    if (typeof definition === "function") return [key, definition(key)];
+    if (definition && definition.name !== key) {
+      throw new Error(
+        `Slice key "${key}" does not match its bound name "${definition.name}".`,
+      );
+    }
+    return [key, definition];
+  });
+  // biome-ignore lint/nursery/noUnsafeTypeAssertion: Object.fromEntries loses the key-to-definition mapping.
+  return Object.fromEntries(entries) as BoundSliceMap<O>;
+}
+
 /** Set up the common slice helpers and the schema's per-store snapshot slot. */
-export function setupSchema<
-  O extends SchemaMap,
-  Namespace extends string | undefined,
->(slices: O, namespace: Namespace | undefined, mode: "draft" | "storage") {
-  const { db, initialState } = buildSlices<O, Namespace>(slices, namespace);
-  const writes = bindSchemaWrites<O, Namespace>(db, mode);
+export function setupSchema<O extends SchemaMap>(slices: O) {
+  const initialState = Object.fromEntries(
+    Object.entries(slices).map(([key, slice]) => [key, slice?.initialState]),
+    // biome-ignore lint/nursery/noUnsafeTypeAssertion: fromEntries loses the mapped key/value relationship.
+  ) as SliceFromSchema<O>;
   const snapshotSlot = createSnapshotSlot<SliceFromSchema<O>>();
 
   function* registered() {
@@ -69,11 +102,28 @@ export function setupSchema<
     return { store, scope, slot };
   }
 
-  return { ...writes, initialState, snapshotSlot, registered };
+  return {
+    initialState,
+    snapshotSlot,
+    registered,
+  };
+}
+
+/** Bind definitions and build the shared state and lifecycle foundation. */
+export function createSchemaBase<const O extends Record<string, unknown>>(
+  definitions: O & SliceDefinitionMap,
+): { slices: BoundSliceMap<O> } &
+  ReturnType<typeof setupSchema<BoundSliceMap<O>>>;
+export function createSchemaBase<O extends Record<string, unknown>>(
+  definitions: O & SliceDefinitionMap,
+): unknown {
+  const slices = bindSlices(definitions);
+  return { slices, ...setupSchema(slices) };
 }
 
 export type Batch<T> = T | readonly T[];
 
 export function asBatch<T>(updates: Batch<T>): readonly T[] {
+  // biome-ignore lint/nursery/noUnsafeTypeAssertion: Array.isArray cannot narrow readonly generic arrays.
   return Array.isArray(updates) ? updates : [updates as T];
 }

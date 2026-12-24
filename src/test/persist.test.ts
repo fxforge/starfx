@@ -18,9 +18,9 @@ test("can persist to storage adapters", async () => {
   expect.assertions(1);
   let ls = "{}";
   const slices = {
-    token: slice.str(),
-    loaders: slice.loaders(),
-    cache: slice.table({ empty: {} }),
+    token: slice.str()("token"),
+    loaders: slice.loaders()("loaders"),
+    cache: slice.table({ empty: {} })("cache"),
   };
   type State = SliceFromSchema<typeof slices>;
   const adapter: PersistAdapter<State> = {
@@ -64,9 +64,9 @@ test("rehydrates state", async () => {
   expect.assertions(1);
   let ls = JSON.stringify({ token: "123" });
   const slices = {
-    token: slice.str(),
-    loaders: slice.loaders(),
-    cache: slice.table({ empty: {} }),
+    token: slice.str()("token"),
+    loaders: slice.loaders()("loaders"),
+    cache: slice.table({ empty: {} })("cache"),
   };
   type State = SliceFromSchema<typeof slices>;
   const adapter: PersistAdapter<State> = {
@@ -99,9 +99,9 @@ test("persists inbound state using transform 'in' function", async () => {
   let ls = "{}";
 
   const slices = {
-    token: slice.str(),
-    loaders: slice.loaders(),
-    cache: slice.table({ empty: {} }),
+    token: slice.str()("token"),
+    loaders: slice.loaders()("loaders"),
+    cache: slice.table({ empty: {} })("cache"),
   };
   type State = SliceFromSchema<typeof slices>;
 
@@ -160,9 +160,9 @@ test("persists inbound state using tranform in (2)", async () => {
   let ls = "{}";
 
   const slices = {
-    token: slice.str(),
-    loaders: slice.loaders(),
-    cache: slice.table({ empty: {} }),
+    token: slice.str()("token"),
+    loaders: slice.loaders()("loaders"),
+    cache: slice.table({ empty: {} })("cache"),
   };
   type State = SliceFromSchema<typeof slices>;
 
@@ -223,9 +223,9 @@ test("persists a filtered nested part of a slice", async () => {
   let ls = "{}";
 
   const slices = {
-    token: slice.str(),
-    loaders: slice.loaders(),
-    cache: slice.table({ empty: {} }),
+    token: slice.str()("token"),
+    loaders: slice.loaders()("loaders"),
+    cache: slice.table({ empty: {} })("cache"),
   };
   type State = SliceFromSchema<typeof slices>;
 
@@ -321,9 +321,9 @@ test("persists a filtered nested part of a slice", async () => {
 test("handles the empty state correctly", async () => {
   expect.assertions(1);
   const slices = {
-    token: slice.str(),
-    loaders: slice.loaders(),
-    cache: slice.table({ empty: {} }),
+    token: slice.str()("token"),
+    loaders: slice.loaders()("loaders"),
+    cache: slice.table({ empty: {} })("cache"),
   };
 
   type State = SliceFromSchema<typeof slices>;
@@ -365,9 +365,9 @@ test("in absence of the inbound transformer, persists as it is", async () => {
   expect.assertions(1);
   let ls = "{}";
   const slices = {
-    token: slice.str(),
-    loaders: slice.loaders(),
-    cache: slice.table({ empty: {} }),
+    token: slice.str()("token"),
+    loaders: slice.loaders()("loaders"),
+    cache: slice.table({ empty: {} })("cache"),
   };
   type State = SliceFromSchema<typeof slices>;
   const adapter: PersistAdapter<State> = {
@@ -415,9 +415,9 @@ test("in absence of the inbound transformer, persists as it is", async () => {
 test("handles errors gracefully, defaluts to identity function", async () => {
   expect.assertions(1);
   const slices = {
-    token: slice.str(),
-    loaders: slice.loaders(),
-    cache: slice.table({ empty: {} }),
+    token: slice.str()("token"),
+    loaders: slice.loaders()("loaders"),
+    cache: slice.table({ empty: {} })("cache"),
   };
   type State = SliceFromSchema<typeof slices>;
   let ls = "{}";
@@ -461,10 +461,10 @@ test("allowdList is filtered out after the inbound  transformer is applied", asy
   expect.assertions(1);
   let ls = "{}";
   const slices = {
-    token: slice.str(),
-    counter: slice.num(0),
-    loaders: slice.loaders(),
-    cache: slice.table({ empty: {} }),
+    token: slice.str()("token"),
+    counter: slice.num(0)("counter"),
+    loaders: slice.loaders()("loaders"),
+    cache: slice.table({ empty: {} })("cache"),
   };
   type State = SliceFromSchema<typeof slices>;
   const adapter: PersistAdapter<State> = {
@@ -510,9 +510,9 @@ test("the inbound transformer can be redifined during runtime", async () => {
   expect.assertions(2);
   let ls = "{}";
   const slices = {
-    token: slice.str(),
-    loaders: slice.loaders(),
-    cache: slice.table({ empty: {} }),
+    token: slice.str()("token"),
+    loaders: slice.loaders()("loaders"),
+    cache: slice.table({ empty: {} })("cache"),
   };
   type State = SliceFromSchema<typeof slices>;
   const adapter: PersistAdapter<State> = {
@@ -567,10 +567,10 @@ test("the inbound transformer can be redifined during runtime", async () => {
 test("persists state using transform 'out' function", async () => {
   expect.assertions(1);
   const slices = {
-    token: slice.str(),
-    counter: slice.num(0),
-    loaders: slice.loaders(),
-    cache: slice.table({ empty: {} }),
+    token: slice.str()("token"),
+    counter: slice.num(0)("counter"),
+    loaders: slice.loaders()("loaders"),
+    cache: slice.table({ empty: {} })("cache"),
   };
   type State = SliceFromSchema<typeof slices>;
   let ls = '{"token": "01234"}';
@@ -617,10 +617,10 @@ test("persists outbound state using tranform setOutTransformer", async () => {
   let ls = '{"token": "43210"}';
 
   const slices = {
-    token: slice.str(),
-    counter: slice.num(0),
-    loaders: slice.loaders(),
-    cache: slice.table({ empty: {} }),
+    token: slice.str()("token"),
+    counter: slice.num(0)("counter"),
+    loaders: slice.loaders()("loaders"),
+    cache: slice.table({ empty: {} })("cache"),
   };
   type State = SliceFromSchema<typeof slices>;
 
@@ -670,9 +670,9 @@ test("persists outbound state using tranform setOutTransformer", async () => {
 test("persists outbound a filtered nested part of a slice", async () => {
   expect.assertions(1);
   const slices = {
-    token: slice.str(),
-    loaders: slice.loaders(),
-    cache: slice.table({ empty: {} }),
+    token: slice.str()("token"),
+    loaders: slice.loaders()("loaders"),
+    cache: slice.table({ empty: {} })("cache"),
   };
   type State = SliceFromSchema<typeof slices>;
   let ls =
@@ -726,10 +726,10 @@ test("the outbound transformer can be reset during runtime", async () => {
   let ls = '{"token": "_1234"}';
 
   const slices = {
-    token: slice.str(),
-    counter: slice.num(0),
-    loaders: slice.loaders(),
-    cache: slice.table({ empty: {} }),
+    token: slice.str()("token"),
+    counter: slice.num(0)("counter"),
+    loaders: slice.loaders()("loaders"),
+    cache: slice.table({ empty: {} })("cache"),
   };
   type State = SliceFromSchema<typeof slices>;
 

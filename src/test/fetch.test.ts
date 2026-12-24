@@ -14,8 +14,8 @@ const mockUser = { id: "1", email: "test@starfx.com" };
 
 const testStore = () => {
   const schema = createSchema({
-    loaders: slice.loaders(),
-    cache: slice.table({ empty: {} }),
+    loaders: slice.loaders()("loaders"),
+    cache: slice.table({ empty: {} })("cache"),
   });
   const store = createStore({ schema });
   return { schema, store };

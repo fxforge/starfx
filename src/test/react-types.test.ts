@@ -26,7 +26,7 @@ import type {
   ObjOutput,
   TableOutput,
 } from "../store/slice/index.js";
-import type { FxSchema, FxStore, SliceFromSchema } from "../store/types.js";
+import type { ImmerSchema, FxStore, SliceFromSchema } from "../store/types.js";
 import type {
   ActionFn,
   ActionFnWithPayload,
@@ -42,10 +42,10 @@ interface User {
 type Metadata = Record<string, string>;
 
 type AppMap = {
-  cache: (name: string) => TableOutput<AnyState>;
-  loaders: (name: string) => LoaderOutput;
-  metadata: (name: string) => ObjOutput<Metadata>;
-  users: (name: string) => TableOutput<User>;
+  cache: TableOutput<AnyState, "cache">;
+  loaders: LoaderOutput<AnyState, "loaders">;
+  metadata: ObjOutput<Metadata, "metadata">;
+  users: TableOutput<User, "users">;
 };
 
 declare const fetchUsersAction: ThunkAction<{ page: number }, User[]>;
@@ -60,23 +60,23 @@ describe("react hook types", () => {
 
     test("typed schema/store creation works with react-facing types", () => {
       const schema = createSchema({
-        cache: slice.table<AnyState>(),
-        loaders: slice.loaders(),
-        metadata: slice.obj<Metadata>({}),
-        users: slice.table<User>(),
+        cache: slice.table<AnyState>()("cache"),
+        loaders: slice.loaders()("loaders"),
+        metadata: slice.obj<Metadata>({})("metadata"),
+        users: slice.table<User>()("users"),
       });
       const store = createStore({ schema });
 
-      expectTypeOf(schema).toExtend<FxSchema<AppMap>>();
+      expectTypeOf(schema).toExtend<ImmerSchema<AppMap>>();
       expectTypeOf(store).toExtend<FxStore<SliceFromSchema<AppMap>>>();
     });
 
     test("bare useSelector works with schema selectors", () => {
       const schema = createSchema({
-        cache: slice.table<AnyState>(),
-        loaders: slice.loaders(),
-        metadata: slice.obj<Metadata>({}),
-        users: slice.table<User>(),
+        cache: slice.table<AnyState>()("cache"),
+        loaders: slice.loaders()("loaders"),
+        metadata: slice.obj<Metadata>({})("metadata"),
+        users: slice.table<User>()("users"),
       });
       const useUsers = () => useSelector(schema.users.selectTableAsList);
 
@@ -121,10 +121,10 @@ describe("react hook types", () => {
 
     test("useSelector exposes schema state to userland", () => {
       const schema = createSchema({
-        cache: slice.table<AnyState>(),
-        loaders: slice.loaders(),
-        metadata: slice.obj<Metadata>({}),
-        users: slice.table<User>(),
+        cache: slice.table<AnyState>()("cache"),
+        loaders: slice.loaders()("loaders"),
+        metadata: slice.obj<Metadata>({})("metadata"),
+        users: slice.table<User>()("users"),
       });
       const hooks = createTypedHooks(schema);
       const useUsers = () => hooks.useSelector((state) => state.users);
@@ -139,10 +139,10 @@ describe("react hook types", () => {
 
     test("createTypedHooks infers all hook state from schema input", () => {
       const schema = createSchema({
-        cache: slice.table<AnyState>(),
-        loaders: slice.loaders(),
-        metadata: slice.obj<Metadata>({}),
-        users: slice.table<User>(),
+        cache: slice.table<AnyState>()("cache"),
+        loaders: slice.loaders()("loaders"),
+        metadata: slice.obj<Metadata>({})("metadata"),
+        users: slice.table<User>()("users"),
       });
       const hooks = createTypedHooks(schema);
       const useUsers = () => hooks.useSelector((state) => state.users);
@@ -158,10 +158,10 @@ describe("react hook types", () => {
 
     test("Provider accepts stores with merged root state and narrower default schema", () => {
       const baseSchema = createSchema({
-        users: slice.table<User>(),
+        users: slice.table<User>()("users"),
       });
       const metadataSchema = createSchema({
-        metadata: slice.obj<Metadata>({}),
+        metadata: slice.obj<Metadata>({})("metadata"),
       });
       const store = createStore({
         schema: { default: baseSchema, metadata: metadataSchema },
@@ -183,23 +183,21 @@ describe("react hook types", () => {
   describe("direct hooks with explicit schema generics", () => {
     test("useSchema returns typed schema", () => {
       const useTypedSchema = () => useSchema<AppMap>();
-      expectTypeOf(useTypedSchema).returns.toEqualTypeOf<FxSchema<AppMap>>();
+      expectTypeOf(useTypedSchema).returns.toEqualTypeOf<ImmerSchema<AppMap>>();
     });
 
     test("useSchemaWithLoaders returns typed schema", () => {
-      type WithLoaders = AppMap & { loaders: (name: string) => LoaderOutput };
+      type WithLoaders = AppMap;
       const useTypedSchema = () => useSchemaWithLoaders<WithLoaders>();
       expectTypeOf(useTypedSchema).returns.toEqualTypeOf<
-        FxSchema<WithLoaders>
+        ImmerSchema<WithLoaders>
       >();
     });
 
     test("useSchemaWithCache returns typed schema", () => {
-      type WithCache = AppMap & {
-        cache: (name: string) => TableOutput<AnyState>;
-      };
+      type WithCache = AppMap;
       const useTypedSchema = () => useSchemaWithCache<WithCache>();
-      expectTypeOf(useTypedSchema).returns.toEqualTypeOf<FxSchema<WithCache>>();
+      expectTypeOf(useTypedSchema).returns.toEqualTypeOf<ImmerSchema<WithCache>>();
     });
 
     test("useStore returns typed store", () => {
@@ -221,7 +219,7 @@ describe("react hook types", () => {
     });
 
     test("useSelector.withTypes accepts a namespaced root snapshot", () => {
-      const schema = createSchema({ count: slice.num() });
+      const schema = createSchema({ count: slice.num()("count") });
       const store = createStore({ schema: { default: schema } });
       const useAppSelector =
         useSelector.withTypes<ReturnType<typeof store.getState>>();

@@ -32,13 +32,13 @@ interface User {
 const emptyUser: User = { id: "", name: "", email: "" };
 const mockUser: User = { id: "1", name: "test", email: "test@test.com" };
 
-const usersOnlySchema = createSchema({ users: slice.table<User>() });
+const usersOnlySchema = createSchema({ users: slice.table<User>()("users") });
 
 const testStore = () => {
   const schema = createSchema({
-    users: slice.table<User>({ empty: emptyUser }),
-    loaders: slice.loaders(),
-    cache: slice.table({ empty: {} }),
+    users: slice.table<User>({ empty: emptyUser })("users"),
+    loaders: slice.loaders()("loaders"),
+    cache: slice.table({ empty: {} })("cache"),
   });
   const store = createStore({ schema });
   return { schema, store };

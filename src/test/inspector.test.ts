@@ -29,7 +29,7 @@ describe("Inspector attributes", () => {
     const [scope, destroy] = createScope();
     const store = createStore({
       scope,
-      schema: createSchema({ value: slice.obj({ value: 1 }) }),
+      schema: createSchema({ value: slice.obj({ value: 1 })("value") }),
       inspector: { name: "Finatr Store", store: "finatr" },
     });
     let received:

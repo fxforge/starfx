@@ -1,7 +1,13 @@
 import {
-  createSchema,
+  type BaseSchema,
+  type BoundSliceMap,
+  bindSlices,
   createSchemaWithStorage,
+  createSchema,
   type SchemaStorage,
+  type SliceDefinition,
+  type SliceDefinitionMap,
+  type SliceFromSchema,
   slice,
 } from "starfx";
 import * as Y from "yjs";
@@ -12,55 +18,95 @@ export interface Folder {
   children: unknown[];
 }
 
-type Write = { folder: Folder };
-type State = { folders: readonly Folder[] };
-const emptyFolders: readonly Folder[] = [];
+type YjsWrite<Name extends string = string> = {
+  name: Name;
+  value: unknown;
+};
+type YjsArraySlice<Item, Name extends string> = BaseSchema<
+  readonly Item[],
+  Name
+> & {
+  add(item: Item): YjsWrite<Name>;
+  select(state: Record<string, unknown>): readonly Item[];
+};
+const writeOwners = new WeakMap<object, object>();
 
-export function createYjsSchema<const Namespace extends string | undefined>(
-  document: Y.Doc,
-  namespace: Namespace,
-) {
-  return createSchemaWithStorage(
-    {
-      folders: (name: string) => ({
+export const yjs = {
+  array<Item>() {
+    return (<Name extends string>(name: Name): YjsArraySlice<Item, Name> => {
+      const slice: YjsArraySlice<Item, Name> = {
         name,
-        schema: "yjs-folders",
-        initialState: emptyFolders,
-        select: (state: State) => state.folders,
-        writes: { add: (folder: Folder): Write => ({ folder }) },
-      }),
-    },
-    (): SchemaStorage<State, Write> => {
-      const folders = document.getArray<Folder>("folders");
-      const read = () => ({ folders: folders.toArray() });
-      let snapshot = read();
-      return {
-        getSnapshot: () => snapshot,
-        subscribe(listener) {
-          const observe = () => {
-            snapshot = read();
-            listener();
-          };
-          folders.observe(observe);
-          return () => folders.unobserve(observe);
+        schema: "yjs-array",
+        initialState: [],
+        add(value) {
+          const write: YjsWrite<Name> = { name, value };
+          writeOwners.set(write, slice);
+          return write;
         },
-        *write(updates) {
-          document.transact(() => {
-            for (const { folder } of updates) folders.push([folder]);
-          });
+        select(state) {
+          return state[name] as readonly Item[];
         },
       };
-    },
-    { namespace },
-  );
+      return slice;
+    }) satisfies SliceDefinition;
+  },
+};
+
+/** Construct a Yjs-backed schema from user-defined Yjs slice definitions. */
+export function createYjsSchema<const O extends Record<string, unknown>>(
+  definitions: O & SliceDefinitionMap,
+  document: Y.Doc,
+) {
+  const slices = bindSlices(definitions);
+  const keys = Object.keys(slices);
+  function createStorage(): SchemaStorage<
+    SliceFromSchema<BoundSliceMap<O>>,
+    YjsWrite
+  > {
+    const arrays = keys.map((key) => document.getArray<unknown>(key));
+    const read = () =>
+      Object.fromEntries(
+        keys.map((key, index) => [key, arrays[index].toArray()]),
+      ) as SliceFromSchema<BoundSliceMap<O>>;
+    let snapshot = read();
+    return {
+      getSnapshot: () => snapshot,
+      subscribe(listener) {
+        const observe = () => {
+          snapshot = read();
+          listener();
+        };
+        for (const array of arrays) array.observe(observe);
+        return () => {
+          for (const array of arrays) array.unobserve(observe);
+        };
+      },
+      *write(updates) {
+        for (const write of updates) {
+          const owner = writeOwners.get(write);
+          if (!owner || owner !== slices[write.name])
+            throw new Error("Yjs write belongs to a different schema.");
+        }
+        document.transact(() => {
+          for (const update of updates) {
+            document.getArray<unknown>(update.name).push([update.value]);
+          }
+        });
+      },
+    };
+  }
+
+  return createSchemaWithStorage<typeof slices, YjsWrite>(slices, createStorage);
 }
 
 const document = new Y.Doc();
-export const folders = createYjsSchema(document, "folders");
-export const metadata = createSchema(
-  { count: slice.num() },
-  { namespace: "default" },
-);
+const folderSlices = {
+  folders: yjs.array<Folder>(),
+} satisfies SliceDefinitionMap;
+export const folders = createYjsSchema(folderSlices, document);
+export const metadata = createSchema({
+  count: slice.num(),
+});
 
 export function addExternalFolder() {
   const peer = new Y.Doc();

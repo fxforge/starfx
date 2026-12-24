@@ -15,7 +15,7 @@ const slice = createTable<TUser>({
   name: NAME,
   empty,
 });
-const schema = createSchema({ [NAME]: () => slice });
+const schema = createSchema({ [NAME]: slice });
 
 const first = { id: 1, user: "A" };
 const second = { id: 2, user: "B" };
@@ -40,15 +40,16 @@ test("adds a row", async () => {
 });
 
 test("removes a row", async () => {
+  const namedSlice = table<TUser>({
+    initialState: { [first.id]: first, [second.id]: second },
+  })(NAME);
   const schema = createSchema({
-    [NAME]: table<TUser>({
-      initialState: { [first.id]: first, [second.id]: second },
-    }),
+    [NAME]: namedSlice,
   });
   const store = createStore({ schema });
 
   await store.run(function* () {
-    yield* updateStore(slice.remove(["1"]));
+    yield* updateStore(namedSlice.remove(["1"]));
   });
   expect(store.getState()[NAME]).toEqual({ [second.id]: second });
 });
@@ -102,7 +103,7 @@ test("findById applies the empty factory without changing list lookups", () => {
 
 test("merge appends to existing array fields and replaces scalars", async () => {
   const schema = createSchema({
-    users: table({ initialState: { user: { name: "A", roles: ["admin"] } } }),
+    users: table({ initialState: { user: { name: "A", roles: ["admin"] } } })("users"),
   });
   const store = createStore({ schema });
 
@@ -130,7 +131,7 @@ test("gets all rows", async () => {
 test("with empty", async () => {
   const tbl = table<TUser>({ empty: first })("users");
   const schema = createSchema({
-    users: () => tbl,
+    users: tbl,
   });
   const store = createStore({ schema });
 
@@ -149,7 +150,7 @@ test("with empty", async () => {
 test("with no empty", async () => {
   const tbl = table<TUser>()("users");
   const schema = createSchema({
-    users: () => tbl,
+    users: tbl,
   });
   const store = createStore({ schema });
 

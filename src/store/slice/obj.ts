@@ -1,6 +1,6 @@
 import type { Draft, Immutable } from "immer";
 import type { AnyState } from "../../types.js";
-import type { BaseSchema, SliceState } from "../types.js";
+import type { BaseSchema, SliceDefinition, SliceState } from "../types.js";
 import { type KeyedActions, keyDraftAction } from "./draft-writes.js";
 
 export interface ObjActions<V extends AnyState> {
@@ -11,14 +11,14 @@ export interface ObjActions<V extends AnyState> {
   ) => (s: Draft<SliceState<V>>) => void;
 }
 
-export interface ObjSelectors<V extends AnyState> {
-  select: (s: Record<string, unknown>) => Immutable<V>;
+export interface ObjSelectors<V extends AnyState, Key extends string = string> {
+  select: (s: Record<Key, Immutable<V>>) => Immutable<V>;
 }
 
 export interface ObjOutput<V extends AnyState, Key extends string = string>
-  extends BaseSchema<V>,
+  extends BaseSchema<V, Key>,
     KeyedActions<ObjActions<V>, Key>,
-    ObjSelectors<V> {
+    ObjSelectors<V, Key> {
   schema: "obj";
   initialState: V;
 }
@@ -39,12 +39,15 @@ export function createObj<V extends AnyState, Key extends string = string>({
 }): ObjOutput<V, Key> {
   const actions: ObjActions<V> = {
     set: (value) => (state) => {
+      // biome-ignore lint/nursery/noUnsafeTypeAssertion: Immer's mapped draft value differs from V.
       state[name] = value as Draft<SliceState<V>>[string];
     },
     reset: () => (state) => {
+      // biome-ignore lint/nursery/noUnsafeTypeAssertion: Immer's mapped draft value differs from V.
       state[name] = initialState as Draft<SliceState<V>>[string];
     },
     update: (prop) => (state) => {
+      // biome-ignore lint/nursery/noUnsafeTypeAssertion: dynamic slice key is not captured by SliceState.
       const target = state[name] as Record<keyof V, unknown>;
       target[prop.key] = prop.value;
     },
@@ -57,7 +60,7 @@ export function createObj<V extends AnyState, Key extends string = string>({
     set: keyed(actions.set),
     reset: keyed(actions.reset),
     update: keyed(actions.update),
-    select: (state) => state[name] as Immutable<V>,
+    select: (state) => state[name],
   } satisfies ObjOutput<V, Key>;
 }
 
@@ -67,6 +70,6 @@ export function createObj<V extends AnyState, Key extends string = string>({
  * @param initialState - The initial object used for the slice.
  */
 export function obj<V extends AnyState>(initialState: V) {
-  return <Key extends string>(name: Key) =>
-    createObj<V, Key>({ name, initialState });
+  return (<Key extends string>(name: Key) =>
+    createObj<V, Key>({ name, initialState })) satisfies SliceDefinition;
 }

@@ -8,7 +8,7 @@ import {
 import { getIdFromAction } from "./action.js";
 import type { ThunkAction } from "./query/index.js";
 import {
-  type FxSchema,
+  type ImmerSchema,
   type FxStore,
   PERSIST_LOADER_ID,
 } from "./store/index.js";
@@ -34,11 +34,9 @@ const {
   createElement: h,
 } = React;
 
-type WithLoadersMap = SchemaMap & { loaders: (n: string) => LoaderOutput };
+type WithLoadersMap = SchemaMap & { loaders: LoaderOutput };
 type WithCacheMap = SchemaMap & {
-  cache: (
-    n: string,
-  ) => Pick<TableOutput, "schema" | "name" | "initialState" | "selectById">;
+  cache: Pick<TableOutput, "schema" | "name" | "initialState" | "selectById">;
 };
 
 export type TypedHooks<O extends SchemaMap> = {
@@ -47,9 +45,9 @@ export type TypedHooks<O extends SchemaMap> = {
     equalityFn?: (left: Selected, right: Selected) => boolean,
   ) => Selected;
   useStore: () => FxStore<SliceFromSchema<O>>;
-  useSchema: () => FxSchema<O>;
-  useSchemaWithLoaders: O extends WithLoadersMap ? () => FxSchema<O> : never;
-  useSchemaWithCache: O extends WithCacheMap ? () => FxSchema<O> : never;
+  useSchema: () => ImmerSchema<O>;
+  useSchemaWithLoaders: O extends WithLoadersMap ? () => ImmerSchema<O> : never;
+  useSchemaWithCache: O extends WithCacheMap ? () => ImmerSchema<O> : never;
   useLoader: O extends WithLoadersMap
     ? <A extends LoaderActionInput = LoaderActionInput>(
         action: A,
@@ -106,7 +104,7 @@ type UseApiReturn<A extends ApiActionInput> = A extends ActionFn
 const SchemaContext = createContext<unknown>(null);
 
 export function createTypedHooks<O extends SchemaMap>(
-  _schema: FxSchema<O>,
+  _schema: ImmerSchema<O>,
 ): TypedHooks<O> {
   return {
     useSelector,
@@ -186,28 +184,28 @@ export function Provider<S extends AnyState, T extends Schema>({
   return h(ReduxProvider, { store, children: inner });
 }
 
-export function useSchema<O extends SchemaMap = SchemaMap>(): FxSchema<O> {
+export function useSchema<O extends SchemaMap = SchemaMap>(): ImmerSchema<O> {
   const ctx = useContext(SchemaContext);
   if (!ctx) throw new Error("No Schema available in context");
-  return ctx as FxSchema<O>;
+  return ctx as ImmerSchema<O>;
 }
 
 // Typed variant for schemas that include `loaders`.
 export function useSchemaWithLoaders<
   O extends WithLoadersMap = WithLoadersMap,
->(): FxSchema<O> {
+>(): ImmerSchema<O> {
   const ctx = useContext(SchemaContext);
   if (!ctx) throw new Error("No Schema available in context");
-  return ctx as FxSchema<O>;
+  return ctx as ImmerSchema<O>;
 }
 
 // Typed variant for schemas that include `cache`.
 export function useSchemaWithCache<
   O extends WithCacheMap = WithCacheMap,
->(): FxSchema<O> {
+>(): ImmerSchema<O> {
   const ctx = useContext(SchemaContext);
   if (!ctx) throw new Error("No Schema available in context");
-  return ctx as FxSchema<O>;
+  return ctx as ImmerSchema<O>;
 }
 
 export function useStore<O extends SchemaMap>() {

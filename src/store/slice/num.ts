@@ -1,5 +1,5 @@
 import type { Draft } from "immer";
-import type { BaseSchema, SliceState } from "../types.js";
+import type { BaseSchema, SliceDefinition, SliceState } from "../types.js";
 import { type KeyedActions, keyDraftAction } from "./draft-writes.js";
 
 type NumRootState = SliceState<number>;
@@ -11,14 +11,14 @@ export interface NumActions {
   decrement: (by?: number) => (s: Draft<NumRootState>) => void;
 }
 
-export interface NumSelectors {
-  select: (s: Record<string, unknown>) => number;
+export interface NumSelectors<Key extends string = string> {
+  select: (s: Record<Key, number>) => number;
 }
 
 export interface NumOutput<Key extends string = string>
-  extends BaseSchema<number>,
+  extends BaseSchema<number, Key>,
     KeyedActions<NumActions, Key>,
-    NumSelectors {
+    NumSelectors<Key> {
   schema: "num";
   initialState: number;
 }
@@ -64,7 +64,7 @@ export function createNum<Key extends string>({
     increment: keyed(actions.increment),
     decrement: keyed(actions.decrement),
     reset: keyed(actions.reset),
-    select: (state) => state[name] as number,
+    select: (state) => state[name],
   } satisfies NumOutput<Key>;
 }
 
@@ -74,5 +74,6 @@ export function createNum<Key extends string>({
  * @param initialState - Optional initial value for the slice.
  */
 export function num(initialState?: number) {
-  return <Key extends string>(name: Key) => createNum({ name, initialState });
+  return (<Key extends string>(name: Key) =>
+    createNum({ name, initialState })) satisfies SliceDefinition;
 }

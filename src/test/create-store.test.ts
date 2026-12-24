@@ -24,7 +24,7 @@ interface MetadataState {
 test("should be able to grab values from store", async () => {
   let actual: TestState["user"] | undefined;
   const store = createStore({
-    schema: createSchema({ user: slice.obj({ id: "1" }) }),
+    schema: createSchema({ user: slice.obj({ id: "1" })("user") }),
   });
   await store.run(function* () {
     actual = yield* select((s: TestState) => s.user);
@@ -35,7 +35,7 @@ test("should be able to grab values from store", async () => {
 test("should be able to grab store from a nested call", async () => {
   let actual: TestState["user"] | undefined;
   const store = createStore({
-    schema: createSchema({ user: slice.obj({ id: "2" }) }),
+    schema: createSchema({ user: slice.obj({ id: "2" })("user") }),
   });
   await store.run(function* () {
     actual = yield* call(function* () {
@@ -47,7 +47,7 @@ test("should be able to grab store from a nested call", async () => {
 
 test("should accept a single schema option", async () => {
   let actual: TestState["user"] | undefined;
-  const schema = createSchema({ user: slice.obj({ id: "3" }) });
+  const schema = createSchema({ user: slice.obj({ id: "3" })("user") });
   const store = createStore({ schema });
 
   await store.run(function* () {
@@ -60,7 +60,7 @@ test("should accept a single schema option", async () => {
 
 test("should reject schema registries without default", () => {
   const metadata = createSchema({
-    metadata: slice.obj<Record<string, string>>({}),
+    metadata: slice.obj<Record<string, string>>({})("metadata"),
   });
 
   expect(() =>
@@ -80,10 +80,10 @@ test("should reject missing schema configuration", () => {
 
 test("should namespace store state across schemas", () => {
   const baseSchema = createSchema({
-    users: slice.table<{ id: string; name: string }>(),
+    users: slice.table<{ id: string; name: string }>()("users"),
   });
   const metadataSchema = createSchema({
-    metadata: slice.obj<Record<string, string>>({}),
+    metadata: slice.obj<Record<string, string>>({})("metadata"),
   });
   const store = createStore({
     schema: { default: baseSchema, metadata: metadataSchema },
@@ -105,7 +105,7 @@ test("should namespace store state across schemas", () => {
 
 test("should require default in schema registries", () => {
   const metadataSchema = createSchema({
-    metadata: slice.obj<Record<string, string>>({}),
+    metadata: slice.obj<Record<string, string>>({})("metadata"),
   });
   const schema = { metadata: metadataSchema };
 
@@ -116,10 +116,10 @@ test("should require default in schema registries", () => {
 
 test("should keep multi-schema typing for schema registry variables", () => {
   const baseSchema = createSchema({
-    users: slice.table<{ id: string; name: string }>(),
+    users: slice.table<{ id: string; name: string }>()("users"),
   });
   const metadataSchema = createSchema({
-    metadata: slice.obj<Record<string, string>>({}),
+    metadata: slice.obj<Record<string, string>>({})("metadata"),
   });
   const schema = { default: baseSchema, metadata: metadataSchema };
   const store = createStore({ schema });
@@ -140,10 +140,10 @@ test("should keep multi-schema typing for schema registry variables", () => {
 
 test("expectStore should preserve namespaced state for schema registries", () => {
   const baseSchema = createSchema({
-    users: slice.table<{ id: string; name: string }>(),
+    users: slice.table<{ id: string; name: string }>()("users"),
   });
   const metadataSchema = createSchema({
-    metadata: slice.obj<Record<string, string>>({}),
+    metadata: slice.obj<Record<string, string>>({})("metadata"),
   });
   const schema = { default: baseSchema, metadata: metadataSchema };
 

@@ -3,25 +3,33 @@ import { type Draft, enablePatches, produceWithPatches } from "immer";
 import { API_ACTION_PREFIX } from "../../action.js";
 import { type BaseMiddleware, compose } from "../../compose.js";
 import { StoreUpdateContext } from "../context.js";
+import {
+  draftSliceKey,
+  draftWriteOwner,
+  getDraftActionOwner,
+  isKeyedWrite,
+} from "../slice/draft-writes.js";
 import { slice } from "../slice/index.js";
 import type {
-  DraftSlices,
-  FxSchema,
+  BoundSliceMap,
+  ImmerSchema,
   SchemaMap,
   SchemaUpdater,
+  SliceDefinitionMap,
   SliceFromSchema,
   StoreUpdater,
   UpdaterCtx,
 } from "../types.js";
 import { draftUpdates } from "../types.js";
-import { asBatch, setupSchema } from "./binding.js";
+import { asBatch, createSchemaBase, setupSchema } from "./binding.js";
 
 let patchesEnabled = false;
 
-const defaultSlices = () => ({
-  cache: slice.table(),
-  loaders: slice.loaders(),
-});
+const defaultSlices = () =>
+  ({
+    cache: slice.table(),
+    loaders: slice.loaders(),
+  }) satisfies SliceDefinitionMap;
 type DefaultSlices = ReturnType<typeof defaultSlices>;
 
 type SchemaUpdateContext<O extends SchemaMap> = UpdaterCtx<
@@ -29,13 +37,11 @@ type SchemaUpdateContext<O extends SchemaMap> = UpdaterCtx<
   SchemaUpdater<O> | SchemaUpdater<O>[]
 >;
 interface CreateSchemaOptions<O extends SchemaMap> {
-  /** Read this key of a registry snapshot in the generated selectors. */
-  namespace?: string;
   middleware?: BaseMiddleware<SchemaUpdateContext<O>>[];
 }
 
 /**
- * Creates an Immer schema from slice factories and optional update middleware.
+ * Creates an Immer schema from named slices and optional update middleware.
  *
  * A schema defines the shape of your application state and provides reusable
  * selectors and writes. Calling `createSchema()` with no slice map includes
@@ -54,47 +60,63 @@ interface CreateSchemaOptions<O extends SchemaMap> {
  * type AppState = typeof schema.initialState;
  * ```
  */
-export function createSchema(): FxSchema<DefaultSlices>;
-export function createSchema<const O extends SchemaMap>(
-  slices: O,
-  options?: CreateSchemaOptions<O>,
-): FxSchema<O>;
-export function createSchema<O extends SchemaMap>(
-  slices?: O,
-  options?: CreateSchemaOptions<O>,
+export function createSchema(): ImmerSchema<BoundSliceMap<DefaultSlices>>;
+export function createSchema<const O extends Record<string, unknown>>(
+  slices: O & SliceDefinitionMap,
+  options?: CreateSchemaOptions<BoundSliceMap<O>>,
+): ImmerSchema<BoundSliceMap<O>>;
+export function createSchema<O extends Record<string, unknown>>(
+  slices?: O & SliceDefinitionMap,
+  options?: CreateSchemaOptions<BoundSliceMap<O>>,
 ): unknown {
-  return slices
-    ? makeImmerSchema(slices, options)
-    : makeImmerSchema(defaultSlices());
+  if (!slices) return makeImmerSchema(createSchemaBase(defaultSlices()));
+  return makeImmerSchema(createSchemaBase(slices), options);
 }
 
 function makeImmerSchema<O extends SchemaMap>(
-  slices: O,
-  { namespace, middleware = [] }: CreateSchemaOptions<O> = {},
-): FxSchema<O> {
+  base: { slices: O } & ReturnType<typeof setupSchema<O>>,
+  { middleware = [] }: CreateSchemaOptions<O> = {},
+): ImmerSchema<O> {
   if (!patchesEnabled) {
     enablePatches();
     patchesEnabled = true;
   }
-  const {
-    helpers,
-    initialState,
-    snapshotSlot,
-    registered,
-    checkDraft,
-    checkDraftTarget,
-  } = setupSchema(slices, namespace, "draft");
+  const { slices, initialState, snapshotSlot, registered } = base;
+  const keys = new Set(Object.keys(slices));
+  const writeOwners = new Set<object>();
+  for (const slice of Object.values(slices)) {
+    if (!slice) continue;
+    for (const helper of Object.values(slice)) {
+      const owner = getDraftActionOwner(helper);
+      if (owner) writeOwners.add(owner);
+    }
+  }
+
+  function checkDraft(write: object) {
+    if (!isKeyedWrite(write)) return;
+    if (!keys.has(write[draftSliceKey])) {
+      throw new Error(
+        `Draft write targets an unregistered slice: ${write[draftSliceKey]}`,
+      );
+    }
+    if (!writeOwners.has(write[draftWriteOwner])) {
+      throw new Error("Write belongs to a different schema.");
+    }
+  }
+
   const composedMdw = compose<SchemaUpdateContext<O>>(middleware);
 
-  function* apply<Updates extends SchemaUpdater<O> | SchemaUpdater<O>[]>(
+  function* update<Updates extends SchemaUpdater<O> | SchemaUpdater<O>[]>(
     ups: Updates,
-    check: (updater: object) => void,
   ) {
     const { slot, store } = yield* registered();
     // Slice write helpers accept only the fields they use, not the whole state.
-    const updates = asBatch(ups) as readonly StoreUpdater<SliceFromSchema<O>>[];
+    // biome-ignore lint/nursery/noUnsafeTypeAssertion: keyed writes are schema-local but apply to the root draft.
+    const updates = asBatch<SchemaUpdater<O>>(ups) as readonly StoreUpdater<
+      SliceFromSchema<O>
+    >[];
     const read = slot.getSnapshot;
-    for (const updater of updates) check(updater);
+    for (const updater of updates) checkDraft(updater);
     const [snapshot, patches] = produceWithPatches(read(), (draft) => {
       updates.forEach((updater) => {
         updater(draft);
@@ -124,35 +146,25 @@ function makeImmerSchema<O extends SchemaMap>(
     return ctx;
   }
 
-  function update(ups: SchemaUpdater<O> | SchemaUpdater<O>[]) {
-    return apply(ups, checkDraft);
-  }
-
-  function* reset(ignoreList: (string | number | symbol)[] = []) {
+  function* reset(ignoreList: (keyof SliceFromSchema<O>)[] = []) {
     return yield* update((state: Draft<SliceFromSchema<O>>) => {
-      type State = SliceFromSchema<O>;
-      const draft = state as unknown as State;
-      const keep = (ignoreList as (keyof State)[]).reduce<State>(
-        (acc, key) => {
-          acc[key] = draft[key];
-          return acc;
-        },
-        { ...initialState },
-      );
-
-      Object.keys(draft).forEach((key: keyof State) => {
-        draft[key] = keep[key];
-      });
+      const ignored = new Set(ignoreList.map(String));
+      for (const key of Object.keys(state)) {
+        if (!ignored.has(key)) Reflect.deleteProperty(state, key);
+      }
+      for (const [key, value] of Object.entries(initialState)) {
+        if (!ignored.has(key)) Reflect.set(state, key, value);
+      }
     });
   }
 
   const schema = {
-    ...(helpers as DraftSlices<O>),
-    [draftUpdates]: (updaters) => apply(updaters, checkDraftTarget),
+    ...slices,
+    [draftUpdates]: update,
     snapshotSlot,
     update,
     initialState,
     reset,
-  } satisfies FxSchema<O>;
+  } satisfies ImmerSchema<O>;
   return schema;
 }

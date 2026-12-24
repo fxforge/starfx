@@ -144,7 +144,7 @@ export function createPersistor<S extends AnyState>({
     if (!persistedState.ok) {
       return Err(persistedState.error);
     }
-    let stateFromStorage = persistedState.value as Partial<S>;
+    let stateFromStorage = persistedState.value;
 
     if (transform) {
       try {
@@ -156,13 +156,13 @@ export function createPersistor<S extends AnyState>({
 
     const store = yield* expectStore();
     const nextState = reconciler(
+      // biome-ignore lint/nursery/noUnsafeTypeAssertion: persistence is parameterized by the caller's state.
       store.getDefaultState() as S,
       stateFromStorage,
     );
     yield* updateStore<S>((state) => {
-      const draft = state as unknown as S;
-      Object.keys(nextState).forEach((key: keyof S) => {
-        draft[key] = nextState[key];
+      Object.entries(nextState).forEach(([key, value]) => {
+        Reflect.set(state, key, value);
       });
     });
 
@@ -195,7 +195,9 @@ export function persistStoreMdw<S extends AnyState>({
   return function* (ctx: Pick<UpdaterCtx<S>, "getState">, next: Next) {
     yield* next();
     const state =
-      ctx.getState?.() ?? ((yield* expectStore()).getDefaultState() as S);
+      ctx.getState?.() ??
+      // biome-ignore lint/nursery/noUnsafeTypeAssertion: store context intentionally erases the state type.
+      ((yield* expectStore()).getDefaultState() as S);
 
     let transformedState: Partial<S> = state;
     if (transform) {
@@ -214,7 +216,7 @@ export function persistStoreMdw<S extends AnyState>({
 
     const allowedState = allowlist.reduce<Partial<S>>((acc, key) => {
       if (key in transformedState) {
-        acc[key] = transformedState[key] as S[keyof S];
+        acc[key] = transformedState[key];
       }
       return acc;
     }, {});

@@ -3,7 +3,7 @@ import type { Draft, Immutable, Patch } from "immer";
 import type { BaseCtx } from "../compose.js";
 import type { AnyAction, AnyState } from "../types.js";
 import type { createRun } from "./run.js";
-import type { Schema } from "./schema/binding.js";
+import type { Schema, SchemaWithSlices } from "./schema/binding.js";
 import { type BindDraftSlice, draftSliceKey } from "./slice/draft-writes.js";
 import type { LoaderOutput } from "./slice/loaders.js";
 import type { TableOutput } from "./slice/table.js";
@@ -50,10 +50,10 @@ declare global {
   }
 }
 
-export interface BaseSchema<TOutput> {
+export interface BaseSchema<TOutput, Key extends string = string> {
   initialState: TOutput;
   schema: string;
-  name: string;
+  name: Key;
 }
 
 export type Output<O extends { [key: string]: BaseSchema<unknown> }> = {
@@ -66,22 +66,69 @@ export type Output<O extends { [key: string]: BaseSchema<unknown> }> = {
 export type SliceState<T> = Record<string, Immutable<T>>;
 
 /**
- * Neutral map of slice factories used to build schema state.
+ * Map of constructed slices used to build schema state.
  */
 export interface SchemaMap {
-  [key: string]: ((name: string) => BaseSchema<unknown>) | undefined;
+  [key: string]: BaseSchema<unknown> | undefined;
 }
 
+/** A backend-independent slice declaration that binds itself to its map key. */
+export type SliceDefinition = <Key extends string>(
+  key: Key,
+) => BaseSchema<unknown, Key>;
+
+/** Slice declarations accepted by schema constructors. */
+export interface SliceDefinitionMap {
+  [key: string]: BaseSchema<unknown> | SliceDefinition | undefined;
+}
+
+/** The final helper shape produced when a slice declaration is bound to a key. */
+type RebindSelector<Selector, Key extends string> = Selector extends (
+  state: Record<string, infer Value>,
+  ...args: infer Args
+) => infer Result
+  ? (state: Record<Key, Value>, ...args: Args) => Result
+  : Selector;
+
+type RebindSlice<Slice, Key extends string> = {
+  [Property in keyof BindDraftSlice<Slice, Key>]: Property extends "name"
+    ? Key
+    : Property extends "select"
+      ? Slice extends { select: infer Selector }
+        ? RebindSelector<Selector, Key>
+        : BindDraftSlice<Slice, Key>[Property]
+      : BindDraftSlice<Slice, Key>[Property];
+};
+
+export type BoundSlice<Definition, Key extends string> = Definition extends (
+  key: string,
+) => infer Slice
+  ? Slice extends BaseSchema<unknown>
+    ? RebindSlice<Slice, Key>
+    : never
+  : Definition;
+
+export type BoundSliceMap<Definitions extends Record<string, unknown>> = {
+  [Key in keyof Definitions]: BoundSlice<
+    Definitions[Key],
+    Extract<Key, string>
+  > extends infer Slice
+    ? Slice extends undefined
+      ? undefined
+      : Slice & BaseSchema<unknown>
+    : never;
+};
+
 /**
- * Built-in slice factories used by starfx helpers.
+ * Built-in slices used by starfx helpers.
  */
 export interface BuiltinSchemaMap {
-  loaders?: (s: string) => LoaderOutput;
-  cache?: (s: string) => TableOutput<AnyState>;
+  loaders?: LoaderOutput;
+  cache?: TableOutput<AnyState>;
 }
 
 /**
- * Map of slice factories used when creating a schema via createSchema.
+ * Map of constructed slices used when creating a schema via createSchema.
  *
  * @remarks
  * Includes optional default `loaders` and `cache` slices while allowing
@@ -93,12 +140,15 @@ export type FxMap = SchemaMap & BuiltinSchemaMap;
 export const draftUpdates = Symbol("starfx:draft-updates");
 
 /** Erased draft capability. The concrete input types live on each schema. */
-export interface AnyFxSchema extends Schema {
+export interface AnyImmerSchema extends Schema {
   [draftUpdates](
     updaters: StoreUpdater<AnyState> | StoreUpdater<AnyState>[],
   ): Operation<UpdaterCtx<AnyState, unknown>>;
   reset(ignoreList?: PropertyKey[]): Operation<UpdaterCtx<AnyState, unknown>>;
 }
+
+/** @deprecated Use AnyImmerSchema. */
+export type AnyFxSchema = AnyImmerSchema;
 
 export const DEFAULT_SCHEMA_KEY = "default";
 
@@ -130,14 +180,10 @@ export type RegistryStore<T extends StoreSchemaRegistry> =
   StoreWithOptionalDrafts<NamespacedSchemaRegistryState<T>, T>;
 
 export type SchemaMapOf<TSchema> =
-  TSchema extends FxSchema<infer O> ? O : never;
+  TSchema extends ImmerSchema<infer O> ? O : never;
 
-// Helper types to extract the factory return type and its initialState
-export type FactoryReturn<T> = T extends (name: string) => infer R ? R : never;
-export type FactoryInitial<T> =
-  FactoryReturn<NonNullable<T>> extends BaseSchema<infer IS> ? IS : never;
 export type SliceFromSchema<O extends SchemaMap> = {
-  [K in keyof O]: FactoryInitial<O[K]>;
+  [K in keyof O]: NonNullable<O[K]>["initialState"];
 };
 
 /** Runtime state for a schema registry, preserving schema ownership by key. */
@@ -156,10 +202,7 @@ type SliceActionUpdater<T> = {
 }[keyof T];
 
 export type DraftSlices<O extends SchemaMap> = {
-  [K in keyof O]: BindDraftSlice<
-    FactoryReturn<NonNullable<O[K]>>,
-    `${K & (string | number)}`
-  >;
+  [K in keyof O]: O[K];
 };
 
 export type SchemaUpdater<O extends SchemaMap> =
@@ -174,8 +217,7 @@ export type SchemaUpdater<O extends SchemaMap> =
  * @remarks
  * Extends generated helpers with schema lifecycle/update APIs.
  */
-export type FxSchema<O extends SchemaMap = FxMap> = DraftSlices<O> &
-  Schema<SliceFromSchema<O>> & {
+export type ImmerSchema<O extends SchemaMap = FxMap> = SchemaWithSlices<O> & {
     readonly [draftUpdates]: FxStore<SliceFromSchema<O>>["update"];
     update: (
       u: SchemaUpdater<O> | SchemaUpdater<O>[],
@@ -189,6 +231,9 @@ export type FxSchema<O extends SchemaMap = FxMap> = DraftSlices<O> &
       UpdaterCtx<SliceFromSchema<O>, SchemaUpdater<O> | SchemaUpdater<O>[]>
     >;
   };
+
+/** @deprecated Use ImmerSchema. */
+export type FxSchema<O extends SchemaMap = FxMap> = ImmerSchema<O>;
 
 /**
  * Runtime store instance exposing state, update, and effect helpers.

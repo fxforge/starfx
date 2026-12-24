@@ -29,11 +29,10 @@ const emptyUser: User = { id: "", name: "", email: "" };
 const mockUser: User = { id: "1", name: "test", email: "test@test.com" };
 const mockUser2: User = { id: "2", name: "two", email: "two@test.com" };
 
-test("loader middleware accepts a compatible slice without checking its identity", async () => {
+test("loader middleware updates the registered default loaders slice", async () => {
   const schema = createSchema();
-  const other = createSchema({ loaders: slice.loaders() });
   const store = createStore({ schema });
-  const loader = mdw.loader({ loaders: other.loaders });
+  const loader = mdw.loader({ loaders: schema.loaders });
   let status: string | undefined;
   const result = await store.run(() =>
     loader(
@@ -58,9 +57,9 @@ const jsonBlob = (data: unknown) => {
 
 const testStore = () => {
   const schema = createSchema({
-    users: slice.table<User>({ empty: emptyUser }),
-    loaders: slice.loaders(),
-    cache: slice.table({ empty: {} }),
+    users: slice.table<User>({ empty: emptyUser })("users"),
+    loaders: slice.loaders()("loaders"),
+    cache: slice.table({ empty: {} })("cache"),
   });
   const store = createStore({ schema });
   return { schema, store };
@@ -540,7 +539,7 @@ test("errorHandler", () => {
   );
 
   const store = createStore({
-    schema: createSchema({ users: slice.table<User>() }),
+    schema: createSchema({ users: slice.table<User>()("users") }),
   });
   store.run(query.register);
   store.dispatch(fetchUsers());

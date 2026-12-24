@@ -25,8 +25,10 @@ export function* updateStore<S extends AnyState>(
     throw new Error("This store has no draft update API. Use schema.update().");
   }
   const ctx = yield* store.update(
+    // biome-ignore lint/nursery/noUnsafeTypeAssertion: store context erases the default schema state.
     updater as StoreUpdater<AnyState> | StoreUpdater<AnyState>[],
   );
+  // biome-ignore lint/nursery/noUnsafeTypeAssertion: caller supplies the schema type erased by StoreContext.
   return ctx as UpdaterCtx<S>;
 }
 
@@ -35,6 +37,7 @@ export function* select<S, Args extends unknown[], R>(
   ...args: Args
 ): Operation<R> {
   const store = yield* expectStore();
+  // biome-ignore lint/nursery/noUnsafeTypeAssertion: StoreContext intentionally exposes an erased state.
   return selectorFn(store.getState() as S, ...args);
 }
 
@@ -43,17 +46,18 @@ export function* waitForLoader<M extends AnyState>(
   action: ThunkAction | ActionFn | ActionFnWithPayload<never>,
 ): Operation<LoaderState<Immutable<M>>> {
   const id = getIdFromAction(action);
-  const selector = (s: AnyState) => loaders.selectById(s, { id });
+  const store = yield* expectStore();
+  const read = () => loaders.selectById(store.getDefaultState(), { id });
 
   // check for done state on init
-  let loader = yield* select(selector);
+  let loader = read();
   if (loader.isSuccess || loader.isError) {
     return loader;
   }
 
   while (true) {
     yield* take("*");
-    loader = yield* select(selector);
+    loader = read();
     if (loader.isSuccess || loader.isError) {
       return loader;
     }
@@ -91,4 +95,13 @@ export function createTracker<T, M extends AnyState = AnyState>(
       return result;
     };
   };
+}
+
+/** Compose schema-local selectors with a registry path, preserving their arguments. */
+export function scopeSelectors<Root, Local>(read: (root: Root) => Local) {
+  return <Args extends unknown[], Result>(
+    selector: (state: Local, ...args: Args) => Result,
+  ) =>
+    (root: Root, ...args: Args): Result =>
+      selector(read(root), ...args);
 }

@@ -1,5 +1,5 @@
 import type { Draft } from "immer";
-import type { BaseSchema, SliceState } from "../types.js";
+import type { BaseSchema, SliceDefinition, SliceState } from "../types.js";
 import { type KeyedActions, keyDraftAction } from "./draft-writes.js";
 
 type StrRootState = SliceState<string>;
@@ -9,14 +9,14 @@ export interface StrActions {
   reset: () => (s: Draft<StrRootState>) => void;
 }
 
-export interface StrSelectors {
-  select: (s: Record<string, unknown>) => string;
+export interface StrSelectors<Key extends string = string> {
+  select: (s: Record<Key, string>) => string;
 }
 
 export interface StrOutput<Key extends string = string>
-  extends BaseSchema<string>,
+  extends BaseSchema<string, Key>,
     KeyedActions<StrActions, Key>,
-    StrSelectors {
+    StrSelectors<Key> {
   schema: "str";
   initialState: string;
 }
@@ -50,7 +50,7 @@ export function createStr<Key extends string>({
     initialState,
     set: keyed(actions.set),
     reset: keyed(actions.reset),
-    select: (state) => state[name] as string,
+    select: (state) => state[name],
   } satisfies StrOutput<Key>;
 }
 
@@ -60,5 +60,6 @@ export function createStr<Key extends string>({
  * @param initialState - Optional initial string value.
  */
 export function str(initialState?: string) {
-  return <Key extends string>(name: Key) => createStr({ name, initialState });
+  return (<Key extends string>(name: Key) =>
+    createStr({ name, initialState })) satisfies SliceDefinition;
 }

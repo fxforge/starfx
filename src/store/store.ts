@@ -19,8 +19,8 @@ import { StoreContext, StoreUpdateContext } from "./context.js";
 import { createRun } from "./run.js";
 import type { Schema } from "./schema/binding.js";
 import type {
-  AnyFxSchema,
-  FxSchema,
+  AnyImmerSchema,
+  ImmerSchema,
   Listener,
   RegistryStore,
   SchemaMap,
@@ -51,7 +51,7 @@ function observable() {
 
 export interface CreateSchemaStore<O extends SchemaMap> {
   scope?: Scope;
-  schema: FxSchema<O>;
+  schema: ImmerSchema<O>;
   inspector?: Partial<InspectorAttributes>;
   /**
    * Long-lived startup operations that run alongside schema initialization.
@@ -291,6 +291,6 @@ function isSchema(value: unknown): value is Schema {
   );
 }
 
-function supportsDraftUpdates(value: Schema): value is AnyFxSchema {
+function supportsDraftUpdates(value: Schema): value is AnyImmerSchema {
   return draftUpdates in value && typeof value[draftUpdates] === "function";
 }

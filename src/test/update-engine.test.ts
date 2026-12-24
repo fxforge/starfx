@@ -10,7 +10,7 @@ import { defaultLoaderItem } from "../store/slice/loaders.js";
 import { expect, test } from "../test.js";
 
 test("uses the default Immer update engine", async () => {
-  const schema = createSchema({ count: slice.num() });
+  const schema = createSchema({ count: slice.num()("count") });
   const store = createStore({ schema });
 
   await store.run(function* () {
@@ -21,8 +21,8 @@ test("uses the default Immer update engine", async () => {
 });
 
 test("each Immer schema applies its own patches without changing its neighbor", async () => {
-  const schema = createSchema({ count: slice.num() });
-  const other = createSchema({ count: slice.num(5) });
+  const schema = createSchema({ count: slice.num()("count") });
+  const other = createSchema({ count: slice.num(5)("count") });
   const store = createStore({ schema: { default: other, local: schema } });
   const before = store.getState();
 
@@ -36,9 +36,8 @@ test("each Immer schema applies its own patches without changing its neighbor", 
 });
 
 test("Immer checks the whole batch for the declaring schema before applying writes", async () => {
-  const count = slice.num();
-  const schema = createSchema({ count });
-  const other = createSchema({ count });
+  const schema = createSchema({ count: slice.num()("count") });
+  const other = createSchema({ count: slice.num()("count") });
   const [scope, destroy] = createScope();
   const [second, destroySecond] = createScope();
   try {
@@ -53,7 +52,7 @@ test("Immer checks the whole batch for the declaring schema before applying writ
       error: { message: "Write belongs to a different schema." },
     });
     expect(a.getState().count).toBe(0);
-    await a.run(() => schema.update([addOne, count("count").increment(2)]));
+    await a.run(() => schema.update([addOne, schema.count.increment(2)]));
     await b.run(() => schema.update(addOne));
     expect(a.getState().count).toBe(3);
     expect(b.getState().count).toBe(1);
@@ -68,8 +67,8 @@ test("table set and table and loader resets replace the whole slice", async () =
   const newUsers = { new: { id: "new" } };
   const loaders = { old: defaultLoaderItem({ id: "old" }) };
   const schema = createSchema({
-    users: slice.table({ initialState: users }),
-    loaders: slice.loaders(loaders),
+    users: slice.table({ initialState: users })("users"),
+    loaders: slice.loaders(loaders)("loaders"),
   });
   const store = createStore({ schema });
 
@@ -111,9 +110,9 @@ test("persistence middleware reads the schema that changed, not the default sche
       },
     },
   });
-  const other = createSchema({ count: slice.num(5) });
+  const other = createSchema({ count: slice.num(5)("count") });
   const local = createSchema(
-    { count: slice.num() },
+    { count: slice.num()("count") },
     { middleware: [persistStoreMdw(persistor)] },
   );
   const store = createStore({ schema: { default: other, local } });

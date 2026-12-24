@@ -11,10 +11,10 @@ test("the schema object supplies initial state, middleware, updates and reset", 
   const eventOrder: string[] = [];
   const schema = createSchema(
     {
-      cache: slice.table(),
-      loaders: slice.loaders(),
-      count: slice.num(1),
-      label: slice.str("start"),
+      cache: slice.table()("cache"),
+      loaders: slice.loaders()("loaders"),
+      count: slice.num(1)("count"),
+      label: slice.str("start")("label"),
     },
     {
       middleware: [

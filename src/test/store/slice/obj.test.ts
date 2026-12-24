@@ -25,7 +25,7 @@ const slice = createObj<ICurrentUser>({
 
 test("sets up an obj", async () => {
   const schema = createSchema({
-    [NAME]: () => slice,
+    [NAME]: slice,
   });
   const store = createStore({ schema });
 

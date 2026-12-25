@@ -66,7 +66,9 @@ const updateUser =
 
 const testSchema = (initialState: Partial<State> = {}) => {
   return createSchema({
-    users: slice.table<User>({ initialState: initialState.users ?? {} })("users"),
+    users: slice.table<User>({ initialState: initialState.users ?? {} })(
+      "users",
+    ),
     theme: slice.str(initialState.theme ?? "")("theme"),
     token: slice.str(initialState.token ?? "")("token"),
     dev: slice.any<boolean>(initialState.dev ?? false)("dev"),

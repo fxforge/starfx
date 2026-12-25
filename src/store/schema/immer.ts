@@ -21,7 +21,7 @@ import type {
   UpdaterCtx,
 } from "../types.js";
 import { draftUpdates } from "../types.js";
-import { asBatch, createSchemaBase, setupSchema } from "./binding.js";
+import { asBatch, createSchemaBase, type setupSchema } from "./binding.js";
 
 let patchesEnabled = false;
 

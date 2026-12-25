@@ -527,7 +527,9 @@ describe("advanced type scenarios", () => {
   test("multiple tables with different entity types", () => {
     const schema = createSchema({
       users: slice.table<User>({ empty: emptyUser })("users"),
-      posts: slice.table<Post>({ empty: { id: "", title: "", authorId: "" } })("posts"),
+      posts: slice.table<Post>({ empty: { id: "", title: "", authorId: "" } })(
+        "posts",
+      ),
       cache: slice.table({ empty: {} })("cache"),
       loaders: slice.loaders()("loaders"),
     });

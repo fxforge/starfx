@@ -1,7 +1,7 @@
 import { createScope, withResolvers } from "effection";
 import {
-  createSchemaWithStorage,
   createSchema,
+  createSchemaWithStorage,
   createSnapshotSlot,
   createStore,
   expectSnapshotSlot,

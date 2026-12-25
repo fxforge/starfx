@@ -46,7 +46,9 @@ export function getDraftActionOwner(value: unknown): object | undefined {
   }
 }
 
-export function isKeyedWrite(value: object): value is KeyedWrite<string, unknown[]> {
+export function isKeyedWrite(
+  value: object,
+): value is KeyedWrite<string, unknown[]> {
   return (
     typeof value === "function" &&
     draftSliceKey in value &&

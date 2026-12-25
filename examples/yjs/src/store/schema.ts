@@ -2,8 +2,8 @@ import {
   type BaseSchema,
   type BoundSliceMap,
   bindSlices,
-  createSchemaWithStorage,
   createSchema,
+  createSchemaWithStorage,
   type SchemaStorage,
   type SliceDefinition,
   type SliceDefinitionMap,
@@ -96,7 +96,10 @@ export function createYjsSchema<const O extends Record<string, unknown>>(
     };
   }
 
-  return createSchemaWithStorage<typeof slices, YjsWrite>(slices, createStorage);
+  return createSchemaWithStorage<typeof slices, YjsWrite>(
+    slices,
+    createStorage,
+  );
 }
 
 const document = new Y.Doc();

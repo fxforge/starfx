@@ -103,7 +103,9 @@ test("findById applies the empty factory without changing list lookups", () => {
 
 test("merge appends to existing array fields and replaces scalars", async () => {
   const schema = createSchema({
-    users: table({ initialState: { user: { name: "A", roles: ["admin"] } } })("users"),
+    users: table({ initialState: { user: { name: "A", roles: ["admin"] } } })(
+      "users",
+    ),
   });
   const store = createStore({ schema });
 

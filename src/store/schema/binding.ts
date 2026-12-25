@@ -112,8 +112,9 @@ export function setupSchema<O extends SchemaMap>(slices: O) {
 /** Bind definitions and build the shared state and lifecycle foundation. */
 export function createSchemaBase<const O extends Record<string, unknown>>(
   definitions: O & SliceDefinitionMap,
-): { slices: BoundSliceMap<O> } &
-  ReturnType<typeof setupSchema<BoundSliceMap<O>>>;
+): { slices: BoundSliceMap<O> } & ReturnType<
+  typeof setupSchema<BoundSliceMap<O>>
+>;
 export function createSchemaBase<O extends Record<string, unknown>>(
   definitions: O & SliceDefinitionMap,
 ): unknown {

@@ -8,8 +8,8 @@ import {
 import { getIdFromAction } from "./action.js";
 import type { ThunkAction } from "./query/index.js";
 import {
-  type ImmerSchema,
   type FxStore,
+  type ImmerSchema,
   PERSIST_LOADER_ID,
 } from "./store/index.js";
 import type { Schema } from "./store/schema/binding.js";

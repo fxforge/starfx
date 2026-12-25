@@ -26,7 +26,7 @@ import type {
   ObjOutput,
   TableOutput,
 } from "../store/slice/index.js";
-import type { ImmerSchema, FxStore, SliceFromSchema } from "../store/types.js";
+import type { FxStore, ImmerSchema, SliceFromSchema } from "../store/types.js";
 import type {
   ActionFn,
   ActionFnWithPayload,
@@ -197,7 +197,9 @@ describe("react hook types", () => {
     test("useSchemaWithCache returns typed schema", () => {
       type WithCache = AppMap;
       const useTypedSchema = () => useSchemaWithCache<WithCache>();
-      expectTypeOf(useTypedSchema).returns.toEqualTypeOf<ImmerSchema<WithCache>>();
+      expectTypeOf(useTypedSchema).returns.toEqualTypeOf<
+        ImmerSchema<WithCache>
+      >();
     });
 
     test("useStore returns typed store", () => {

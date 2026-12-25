@@ -10,14 +10,14 @@ import {
   asBatch,
   type Batch,
   createSchemaBase,
-  type SchemaWithSlices,
   type SchemaStorage,
+  type SchemaWithSlices,
 } from "./binding.js";
 
 export type StorageSchema<O extends SchemaMap, Write> = SchemaWithSlices<O> & {
-    ready(): Operation<void>;
-    update(updates: Batch<Write>): Operation<void>;
-  };
+  ready(): Operation<void>;
+  update(updates: Batch<Write>): Operation<void>;
+};
 
 type Open<S extends SchemaMap, Write> = (
   initial: SliceFromSchema<S>,
@@ -30,10 +30,7 @@ type Open<S extends SchemaMap, Write> = (
  * Open storage once per store. Storage owns validation and transactions and
  * signals local and external changes through the same subscription.
  */
-export function createSchemaWithStorage<
-  const O extends SchemaMap,
-  Write,
->(
+export function createSchemaWithStorage<const O extends SchemaMap, Write>(
   slices: O,
   open: Open<O, Write>,
 ): StorageSchema<O, Write>;
@@ -44,7 +41,10 @@ export function createSchemaWithStorage<
   definitions: O & SliceDefinitionMap,
   open: Open<BoundSliceMap<O>, Write>,
 ): StorageSchema<BoundSliceMap<O>, Write>;
-export function createSchemaWithStorage<O extends Record<string, unknown>, Write>(
+export function createSchemaWithStorage<
+  O extends Record<string, unknown>,
+  Write,
+>(
   definitions: O & SliceDefinitionMap,
   open: Open<BoundSliceMap<O>, Write>,
 ): unknown {

@@ -218,19 +218,19 @@ export type SchemaUpdater<O extends SchemaMap> =
  * Extends generated helpers with schema lifecycle/update APIs.
  */
 export type ImmerSchema<O extends SchemaMap = FxMap> = SchemaWithSlices<O> & {
-    readonly [draftUpdates]: FxStore<SliceFromSchema<O>>["update"];
-    update: (
-      u: SchemaUpdater<O> | SchemaUpdater<O>[],
-    ) => Operation<
-      UpdaterCtx<SliceFromSchema<O>, SchemaUpdater<O> | SchemaUpdater<O>[]>
-    >;
-    initialState: SliceFromSchema<O>;
-    reset: <K extends keyof SliceFromSchema<O> = keyof SliceFromSchema<O>>(
-      ignoreList?: K[],
-    ) => Operation<
-      UpdaterCtx<SliceFromSchema<O>, SchemaUpdater<O> | SchemaUpdater<O>[]>
-    >;
-  };
+  readonly [draftUpdates]: FxStore<SliceFromSchema<O>>["update"];
+  update: (
+    u: SchemaUpdater<O> | SchemaUpdater<O>[],
+  ) => Operation<
+    UpdaterCtx<SliceFromSchema<O>, SchemaUpdater<O> | SchemaUpdater<O>[]>
+  >;
+  initialState: SliceFromSchema<O>;
+  reset: <K extends keyof SliceFromSchema<O> = keyof SliceFromSchema<O>>(
+    ignoreList?: K[],
+  ) => Operation<
+    UpdaterCtx<SliceFromSchema<O>, SchemaUpdater<O> | SchemaUpdater<O>[]>
+  >;
+};
 
 /** @deprecated Use ImmerSchema. */
 export type FxSchema<O extends SchemaMap = FxMap> = ImmerSchema<O>;

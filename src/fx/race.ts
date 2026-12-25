@@ -27,7 +27,7 @@ export function raceMap<T>(opMap: OpMap): Operation<{
     ? ReturnType<OpMap[K]>
     : OpMap[K];
 }> {
-  return resource(function* Race(provide) {
+  return resource(function* raceMapResource(provide) {
     const keys = Object.keys(opMap);
     const taskMap: { [key: string]: Task<unknown> } = {};
     const resultMap: { [key: keyof OpMap]: ReturnType<OpMap[keyof OpMap]> } =

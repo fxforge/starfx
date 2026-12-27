@@ -14,27 +14,21 @@ import type {
 } from "../types.js";
 
 export interface SnapshotSlot<S extends AnyState> {
-  /** Wait for this store's registration of the schema to initialize. */
   readonly ready: Operation<void>;
   getSnapshot(): S;
-  /** Pass the new immutable snapshot as soon as the schema replaces it. */
   replaceSnapshot(snapshot: S): void;
-  /** Notify store subscribers. This can be delayed for batching. */
   notify(): void;
 }
 
 export interface Schema<S extends AnyState = AnyState> {
   readonly initialState: S;
   readonly snapshotSlot: Context<SnapshotSlot<S>>;
-  /** Optional finite startup operation factory, run once per store without a receiver. */
   readonly initialize?: (this: void) => Operation<void>;
 }
 
-/** Slice helpers and lifecycle shared by every schema backend. */
 export type SchemaWithSlices<O extends SchemaMap> = O &
   Schema<SliceFromSchema<O>>;
 
-/** Backend-owned snapshot and write contract for custom schema constructors. */
 export interface SchemaStorage<S extends AnyState, Write> {
   getSnapshot(): S;
   subscribe(listener: () => void): () => void;
@@ -59,7 +53,6 @@ export function readSnapshotSlot<S extends AnyState>(
   return scope.expect(slot);
 }
 
-/** Resolve only a slot registered in the active store, not an ancestor store. */
 export function* expectSnapshotSlot<S extends AnyState>(
   slot: Context<SnapshotSlot<S>>,
 ) {
@@ -67,10 +60,6 @@ export function* expectSnapshotSlot<S extends AnyState>(
   return readSnapshotSlot(store.getScope(), slot);
 }
 
-/**
- * Bind slice definitions to their schema-map keys. Already-built slices are
- * accepted for backend-specific constructors and migration compatibility.
- */
 export function bindSlices<const O extends Record<string, unknown>>(
   definitions: O & SliceDefinitionMap,
 ): BoundSliceMap<O> {
@@ -87,7 +76,6 @@ export function bindSlices<const O extends Record<string, unknown>>(
   return Object.fromEntries(entries) as BoundSliceMap<O>;
 }
 
-/** Set up the common slice helpers and the schema's per-store snapshot slot. */
 export function setupSchema<O extends SchemaMap>(slices: O) {
   const initialState = Object.fromEntries(
     Object.entries(slices).map(([key, slice]) => [key, slice?.initialState]),
@@ -109,7 +97,6 @@ export function setupSchema<O extends SchemaMap>(slices: O) {
   };
 }
 
-/** Bind definitions and build the shared state and lifecycle foundation. */
 export function createSchemaBase<const O extends Record<string, unknown>>(
   definitions: O & SliceDefinitionMap,
 ): { slices: BoundSliceMap<O> } & ReturnType<

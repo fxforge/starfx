@@ -9,10 +9,7 @@ import type { LoaderOutput } from "./slice/loaders.js";
 import type { TableOutput } from "./slice/table.js";
 
 /**
- * A function that applies mutations to draft store state.
- *
- * @remarks
- * The function receives an immer Draft and may mutate in place.
+ * A function that applies mutations to the store state.
  */
 export type StoreUpdater<S extends AnyState> = (s: Draft<S>) => S | void;
 type RawDraftUpdater<S extends AnyState> = StoreUpdater<S> & {
@@ -40,7 +37,6 @@ export interface UpdaterCtx<
 > extends BaseCtx {
   updater: U;
   patches: Patch[];
-  /** Current snapshot of the schema that handled this update. */
   getState?: () => S;
 }
 
@@ -61,7 +57,7 @@ export type Output<O extends { [key: string]: BaseSchema<unknown> }> = {
 };
 
 /**
- * Canonical slice-state view used by generated slice helpers.
+ * Map of slice factories used when creating a schema via {@link createSchema}.
  */
 export type SliceState<T> = Record<string, Immutable<T>>;
 
@@ -77,7 +73,6 @@ export type SliceDefinition = <Key extends string>(
   key: Key,
 ) => BaseSchema<unknown, Key>;
 
-/** Slice declarations accepted by schema constructors. */
 export interface SliceDefinitionMap {
   [key: string]: BaseSchema<unknown> | SliceDefinition | undefined;
 }
@@ -120,7 +115,7 @@ export type BoundSliceMap<Definitions extends Record<string, unknown>> = {
 };
 
 /**
- * Built-in slices used by starfx helpers.
+ * Expected slices used by starfx helpers.
  */
 export interface BuiltinSchemaMap {
   loaders?: LoaderOutput;
@@ -136,10 +131,8 @@ export interface BuiltinSchemaMap {
  */
 export type FxMap = SchemaMap & BuiltinSchemaMap;
 
-/** The optional entry point for updating the default schema's Immer draft. */
 export const draftUpdates = Symbol("starfx:draft-updates");
 
-/** Erased draft capability. The concrete input types live on each schema. */
 export interface AnyImmerSchema extends Schema {
   [draftUpdates](
     updaters: StoreUpdater<AnyState> | StoreUpdater<AnyState>[],
@@ -147,7 +140,6 @@ export interface AnyImmerSchema extends Schema {
   reset(ignoreList?: PropertyKey[]): Operation<UpdaterCtx<AnyState, unknown>>;
 }
 
-/** @deprecated Use AnyImmerSchema. */
 export type AnyFxSchema = AnyImmerSchema;
 
 export const DEFAULT_SCHEMA_KEY = "default";
@@ -186,7 +178,6 @@ export type SliceFromSchema<O extends SchemaMap> = {
   [K in keyof O]: NonNullable<O[K]>["initialState"];
 };
 
-/** Runtime state for a schema registry, preserving schema ownership by key. */
 export type NamespacedSchemaRegistryState<
   TSchemas extends StoreSchemaRegistry,
 > = {
@@ -211,12 +202,6 @@ export type SchemaUpdater<O extends SchemaMap> =
       [K in keyof O]: SliceActionUpdater<DraftSlices<O>[K]>;
     }[keyof O];
 
-/**
- * Generated schema type mapping slice factories to runtime slice helpers.
- *
- * @remarks
- * Extends generated helpers with schema lifecycle/update APIs.
- */
 export type ImmerSchema<O extends SchemaMap = FxMap> = SchemaWithSlices<O> & {
   readonly [draftUpdates]: FxStore<SliceFromSchema<O>>["update"];
   update: (
@@ -232,14 +217,14 @@ export type ImmerSchema<O extends SchemaMap = FxMap> = SchemaWithSlices<O> & {
   >;
 };
 
-/** @deprecated Use ImmerSchema. */
 export type FxSchema<O extends SchemaMap = FxMap> = ImmerSchema<O>;
 
 /**
  * Runtime store instance exposing state, update, and effect helpers.
  *
  * @remarks
- * Compatible with react-redux store expectations for interop.
+ * Compatible with react-redux store expectations for interop which
+ * expects `getState`, `dispatch`, and `subscribe` methods.
  */
 export interface FxStore<
   S extends AnyState,
@@ -247,30 +232,25 @@ export interface FxStore<
   Writable extends AnyState = S,
 > {
   getScope: () => Scope;
-  // part of redux store API
   getState: () => S;
-  /** For generated slice writes, use the owning schema's update method. */
   update: (
     upds: RawDraftUpdater<Writable> | RawDraftUpdater<Writable>[],
   ) => Operation<UpdaterCtx<Writable>>;
   reset: (ignoreList?: (keyof Writable)[]) => Operation<UpdaterCtx<Writable>>;
-  // part of redux store API
   subscribe: (fn: Listener) => () => void;
   // the default schema for this store
   schema: TSchemas[DefaultSchemaKey];
   // all schemas keyed by their registry entry
   schemas: TSchemas;
   run: ReturnType<typeof createRun>;
-  // part of redux store API
   dispatch: (a: AnyAction | AnyAction[]) => unknown;
-  // part of redux store API
   replaceReducer: (r: (s: S, a: AnyAction) => S) => void;
   getInitialState: () => S;
   [Symbol.observable]: () => unknown;
 }
 
 /**
- * Minimal shape of the generated query state.
+ * Minimal shape of the generated `QueryState`.
  */
 export interface QueryState {
   cache: TableOutput<AnyState>["initialState"];

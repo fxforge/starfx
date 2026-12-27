@@ -16,7 +16,6 @@ export interface TableReadSelectors<Snapshot, Row, Found = Row | undefined> {
   selectTableAsList: (snapshot: Snapshot) => readonly Row[];
 }
 
-/** Build pure, memoized table selectors for any immutable read snapshot. */
 export function createTableSelectors<Snapshot, Row>(
   selectTable: (snapshot: Snapshot) => Table<Row>,
   options: { empty: Empty<NoInfer<Row>> },

@@ -27,8 +27,9 @@ type Open<S extends SchemaMap, Write> = (
   | Operation<SchemaStorage<SliceFromSchema<S>, Write>>;
 
 /**
- * Open storage once per store. Storage owns validation and transactions and
- * signals local and external changes through the same subscription.
+ * Create a schema backed by custom storage.
+ *
+ * @experimental This API may change in a future release.
  */
 export function createSchemaWithStorage<const O extends SchemaMap, Write>(
   slices: O,
@@ -69,8 +70,6 @@ export function createSchemaWithStorage<
       scope.run(() => channel.send());
     }
 
-    // Subscribe before reading to include changes during setup. A synchronous
-    // subscription callback is covered by the initial publish below.
     const unsubscribe = storage.subscribe(publish);
     function close() {
       scope.delete(binding);

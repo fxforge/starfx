@@ -1,4 +1,3 @@
-// Built-in draft writes carry their destination, unlike raw draft callbacks.
 export const draftSliceKey = Symbol("starfx:draft-slice-key");
 export const draftAction = Symbol("starfx:draft-action");
 export const draftWriteOwner = Symbol("starfx:draft-write-owner");
@@ -19,7 +18,6 @@ export type KeyedActions<Actions, Key extends string> = {
     : Actions[P];
 };
 
-// Keep the payload and draft argument types of each write factory intact.
 export function keyDraftAction<Key extends string>(key: Key) {
   const owner = {};
   return <Payload extends unknown[], Args extends unknown[]>(
@@ -56,7 +54,6 @@ export function isKeyedWrite(
   );
 }
 
-/** Instantiates a built-in slice factory's write keys at schema registration. */
 export type BindDraftSlice<Slice, Key extends string> = {
   [P in keyof Slice]: Slice[P] extends (...args: infer Payload) => infer Write
     ? Write extends KeyedWrite<infer Name, infer Args>

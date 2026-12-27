@@ -24,7 +24,6 @@ type HttpMethod =
   | "connect"
   | "trace";
 
-/** The shared overload set for a URI-bound method or a named API method. */
 interface ApiMethod<Ctx extends ApiCtx, Prefix extends unknown[]> {
   (...args: [...Prefix, req: ApiOptions]): CreateAction<Ctx>;
   <P>(

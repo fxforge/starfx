@@ -57,7 +57,7 @@ export const StoreUpdateContext = createContext<Channel<void, void>>(
 /**
  * Context that holds the active `FxStore` for the current scope.
  *
- * Use `expectStore()` within operations to access the store instance.
+ * Use `StoreContext.expect()` within operations to access the store instance.
  */
 export const StoreContext = createContext<StoreContextValue>("starfx:store");
 
@@ -69,19 +69,10 @@ export const StoreContext = createContext<StoreContextValue>("starfx:store");
  * only return a broad store type. Use `expectStore()` when you want a
  * more specific store shape for `getState()`, `schema`, or `schemas`.
  *
- * Pass the schema you already used to create the store:
- * - a single schema, e.g. `expectStore<typeof schema>()`
- * - a schema registry, e.g. `expectStore<typeof schemas>()`
+ * Pass the schema you already used to create the store: `expectStore<typeof schema>()`.
  *
  * @typeParam T - A type hint describing the store shape.
  * @returns The active store from `StoreContext`, narrowed by the provided type hint.
- *
- * @example
- * ```ts
- * const schema = createSchema({ users: slice.table<User>() });
- * const store = yield* expectStore<typeof schema>();
- * store.schema.users.selectTableAsList;
- * ```
  *
  * @example
  * ```ts
@@ -90,7 +81,6 @@ export const StoreContext = createContext<StoreContextValue>("starfx:store");
  * const state = store.getState();
  * state.metadata;
  * ```
- *
  */
 export function expectStore(): Operation<StoreContextValue>;
 export function expectStore<T extends StoreTypeHint>(): Operation<

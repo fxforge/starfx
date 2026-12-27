@@ -87,12 +87,14 @@ export const IdContext = createContext("starfx:id", 0);
  *
  * @typeParam O - Slice factory map used to build schema/state shape.
  * @param options - Store configuration object.
- * @param options.scope - Optional Effection scope to use.
- * @param options.schema - Single schema or a keyed schema registry whose
- * `default` entry defines `store.schema`.
+ * @param options.scope - Optional Effection scope to use. If omitted, a new scope is created.
+ * @param options.schema - Single schema or a keyed schema registry.
  * @param options.tasks - Long-lived startup operations to run in the
  * store scope alongside schema initialization.
  * @returns A fully configured store instance.
+ *
+ * @see {@link createSchema} for creating the schema and initial state.
+ * @see {@link https://immerjs.github.io/immer/update-patterns | Immer update patterns}
  *
  * @example
  * ```ts

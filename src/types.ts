@@ -23,8 +23,8 @@ export type LoadingStatus = "loading" | "success" | "error" | "idle";
  * Minimal state tracked for each loader instance.
  *
  * @remarks
- * This is the raw state stored in the loader table. For a consumer-facing
- * shape with convenience booleans, see {@link LoaderState}.
+ * This is the raw state stored in the loaders slice. For a consumer-facing
+ * state with convenience booleans, see {@link LoaderState}.
  */
 export interface LoaderItemState<
   M extends Record<string, unknown> = Record<IdProp, unknown>,
@@ -47,12 +47,19 @@ export interface LoaderItemState<
  * Extended loader state with convenience boolean properties.
  *
  * @remarks
- * Adds computed booleans for easy status checks:
- * - `isIdle`
- * - `isLoading`
- * - `isSuccess`
- * - `isError`
- * - `isInitialLoading`
+ * This is the type returned by loader selectors and hooks. It extends
+ * {@link LoaderItemState} with computed booleans for easy status checking:
+ *
+ * - `isIdle` - Initial state, operation hasn't started
+ * - `isLoading` - Currently executing
+ * - `isSuccess` - Completed successfully
+ * - `isError` - Failed with an error
+ * - `isInitialLoading` - Loading AND has never succeeded before
+ *
+ * The `isInitialLoading` property is useful for showing loading UI only
+ * on the first fetch, while displaying stale data during refreshes.
+ *
+ * @typeParam M - Shape of the `meta` object for custom metadata.
  */
 export interface LoaderState<M extends AnyState = AnyState>
   extends LoaderItemState<M> {
@@ -69,7 +76,6 @@ export type LoaderPayload<M extends AnyState = AnyState> = Pick<
 > &
   Partial<Pick<LoaderItemState<M>, "message" | "meta">>;
 
-// this type is too broad, do not use it. Likely to be removed in the future.
 export type AnyState = Record<string, any>;
 
 export interface Payload<PayloadContent> {
@@ -80,7 +86,11 @@ export interface Payload<PayloadContent> {
  * Basic action shape used throughout the library.
  *
  * @remarks
- * Actions are plain objects with a `type` string that identifies behavior.
+ * Actions are plain objects with a `type` string that identifies the action.
+ * This follows the Flux Standard Action pattern.
+ *
+ * @see {@link AnyAction} for actions with optional payload/meta.
+ * @see {@link ActionWithPayload} for actions with typed payload.
  */
 export interface Action {
   /** Action type string */
@@ -108,7 +118,15 @@ export type ActionFnWithPayload<PayloadContent = unknown> = (
  * Flux Standard Action (FSA) compatible action type.
  *
  * @remarks
- * Extends {@link Action} with optional payload/meta/error fields.
+ * Extends {@link Action} with optional FSA properties:
+ * - `payload` - The action's data payload
+ * - `meta` - Additional metadata
+ * - `error` - If true, `payload` is an Error object
+ *
+ * While not strictly required, keeping actions JSON serializable is
+ * highly recommended for debugging and time-travel features.
+ *
+ * @see {@link https://github.com/redux-utilities/flux-standard-action | FSA Spec}
  */
 export interface AnyAction extends Action {
   // biome-ignore lint/suspicious/noExplicitAny: : allow anything from the user, but also define type with generic payload

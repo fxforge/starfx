@@ -4,10 +4,6 @@ export type InspectorAttributes = {
   name: string;
 } & Record<string, string | number | boolean>;
 
-/**
- * Scope labels compatible with @effectionx/inspector's attributes context.
- * The context name is the interop key, so StarFX does not depend on Inspector.
- */
 export const InspectorAttributesContext = createContext<InspectorAttributes>(
   "@effection/attributes",
   { name: "anonymous" },

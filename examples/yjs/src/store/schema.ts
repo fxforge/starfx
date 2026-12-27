@@ -52,7 +52,6 @@ export const yjs = {
   },
 };
 
-/** Construct a Yjs-backed schema from user-defined Yjs slice definitions. */
 export function createYjsSchema<const O extends Record<string, unknown>>(
   definitions: O & SliceDefinitionMap,
   document: Y.Doc,

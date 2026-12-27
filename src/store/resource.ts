@@ -3,7 +3,7 @@ import { supervise } from "../fx/supervisor.js";
 import { StoreContext } from "./context.js";
 
 /**
- * Creates a managed resource within the store's Effection scope.
+ * Creates a managed resource within the store's scope.
  *
  * @remarks
  * The `registerResource` function creates a named context that can be used

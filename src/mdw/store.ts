@@ -168,7 +168,6 @@ export function loader<M extends AnyState = AnyState>({
 }: {
   loaders: LoaderOutput<M>;
 }) {
-  // Middleware forwards metadata from user handlers without validating it.
   const loaders = typedLoaders as LoaderOutput;
   return function* <Ctx extends ThunkCtxWLoader = ThunkCtxWLoader>(
     ctx: Ctx,

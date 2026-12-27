@@ -41,11 +41,9 @@ interface CreateSchemaOptions<O extends SchemaMap> {
 }
 
 /**
- * Creates an Immer schema from named slices and optional update middleware.
- *
+ * Creates a schema from named slices and optional update middleware.
  * A schema defines the shape of your application state and provides reusable
- * selectors and writes. Calling `createSchema()` with no slice map includes
- * `cache` and `loaders` for StarFX query middleware and hooks.
+ * selectors and writes.
  *
  * @see {@link slice} for available slice types.
  * @see {@link https://zod.dev | Zod} for the inspiration behind this API.

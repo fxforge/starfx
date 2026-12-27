@@ -83,7 +83,6 @@ export interface TableOutput<
   empty: Entity | undefined;
 }
 
-/** Create the table helpers for a named slice. Use `slice.table` in schemas. */
 export function createTable<Entity = unknown, Key extends string = string>(p: {
   name: Key;
   initialState?: TableData<Entity>;
@@ -208,7 +207,7 @@ export function createTable<Entity = unknown, Key extends string = string>({
  * @param options - Table configuration.
  * @param options.initialState - Optional initial map of entities.
  * @param options.empty - Optional empty entity (or factory) returned for missing lookups.
- * @returns A factory accepting the slice name and returning a {@link TableOutput}.
+ * @returns A {@link TableOutput} with selectors and mutation helpers.
  *
  * @see {@link https://bower.sh/death-by-thousand-existential-checks | Why empty values matter}
  * @see {@link https://bower.sh/entity-factories | Entity factories pattern}
@@ -227,27 +226,26 @@ export function createTable<Entity = unknown, Key extends string = string>({
  *   users: slice.table<User>({ empty: { id: '', name: '', email: '' } }),
  * });
  * const store = createStore({ schema });
+ * // then in your thunks or api
  *
- * await store.run(function* () {
- *   // Add users
- *   yield* schema.update(
- *     schema.users.add({
- *       '1': { id: '1', name: 'Alice', email: 'alice@example.com' },
- *       '2': { id: '2', name: 'Bob', email: 'bob@example.com' },
- *     }),
- *   );
+ * // Add users
+ * yield* schema.update(
+ *   schema.users.add({
+ *     '1': { id: '1', name: 'Alice', email: 'alice@example.com' },
+ *     '2': { id: '2', name: 'Bob', email: 'bob@example.com' },
+ *   })
+ * );
  *
- *   // Get user (returns empty if not found)
- *   const user = yield* select(schema.users.selectById, { id: '1' });
+ * // Get user (returns empty if not found)
+ * const user = yield* select(schema.users.selectById, { id: '1' });
  *
- *   // Partial update
- *   yield* schema.update(
- *     schema.users.patch({ '1': { name: 'Alice Smith' } }),
- *   );
+ * // Partial update
+ * yield* schema.update(
+ *   schema.users.patch({ '1': { name: 'Alice Smith' } })
+ * );
  *
- *   // Remove users
- *   yield* schema.update(schema.users.remove(['2']));
- * });
+ * // Remove users
+ * yield* schema.update(schema.users.remove(['2']));
  * ```
  */
 export function table<Entity = unknown>(options: {

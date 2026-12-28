@@ -4,6 +4,8 @@ import type { FetchCtx, FetchJsonCtx } from "../query/index.js";
 import { isObject, noop } from "../query/util.js";
 import type { Next } from "../types.js";
 
+const urlParam = /:([\w-]+)/g;
+
 /**
  * Parse URL and HTTP method from the action name.
  *
@@ -12,7 +14,7 @@ import type { Next } from "../types.js";
  * provided to {@link createApi}. The format is: `/path [METHOD]`
  *
  * It also performs URL parameter substitution, replacing `:param` placeholders
- * with values from `ctx.payload`.
+ * with URI-encoded values from `ctx.payload`.
  *
  * Supported HTTP methods: GET, HEAD, POST, PUT, DELETE, CONNECT, OPTIONS, TRACE, PATCH
  *
@@ -52,9 +54,11 @@ export function* nameParser<Ctx extends FetchJsonCtx = FetchJsonCtx>(
     return;
   }
 
-  let url = Object.keys(options).reduce((acc, key) => {
-    return acc.replace(`:${key}`, options[key]);
-  }, ctx.name);
+  let url = ctx.name.replace(urlParam, (token, key: string) =>
+    Object.prototype.propertyIsEnumerable.call(options, key)
+      ? encodeURIComponent(options[key])
+      : token,
+  );
 
   let method = "";
   httpMethods.forEach((curMethod) => {
@@ -247,10 +251,8 @@ export function* payload<CurCtx extends FetchJsonCtx = FetchJsonCtx>(
     return;
   }
 
-  const keys = Object.keys(payload);
-  for (let i = 0; i < keys.length; i += 1) {
-    const key = keys[i];
-    if (!ctx.name.includes(`:${key}`)) {
+  for (const [, key] of ctx.name.matchAll(urlParam)) {
+    if (!Object.prototype.propertyIsEnumerable.call(payload, key)) {
       continue;
     }
 

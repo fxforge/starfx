@@ -1,6 +1,7 @@
 import { scopeSelectors } from "starfx";
 import { useDispatch, useSelector } from "starfx/react";
-import { importPeerNote, type registry, schema } from "./schema.js";
+import type { registry } from "./registry.js";
+import { importPeerNote, schema } from "./schema.js";
 import { createNote } from "./thunks.js";
 
 type RootState = {

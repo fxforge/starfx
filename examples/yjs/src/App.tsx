@@ -1,6 +1,7 @@
 import { scopeSelectors } from "starfx";
 import { useDispatch, useSelector } from "starfx/react";
-import { addExternalFolder, folders, metadata } from "./store/schema.js";
+import { metadata } from "./store/registry.js";
+import { addExternalFolder, folders } from "./store/schema.js";
 import { createFolder, increment } from "./thunks.js";
 import "./App.css";
 

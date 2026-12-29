@@ -3,7 +3,8 @@ import ReactDOM from "react-dom/client";
 import { createStore, take } from "starfx";
 import { Provider } from "starfx/react";
 import App from "./App.js";
-import { folders, metadata } from "./store/schema.js";
+import { registry } from "./store/registry.js";
+import { folders } from "./store/schema.js";
 import { thunks } from "./thunks.js";
 import "./index.css";
 
@@ -11,7 +12,7 @@ init();
 
 async function init() {
   const store = createStore({
-    schema: { default: metadata, folders },
+    schema: registry,
     tasks: [logger, thunks.register],
   });
   // Thunk registration is a task; wait here only for the first storage snapshot.

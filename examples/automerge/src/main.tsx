@@ -3,7 +3,8 @@ import ReactDOM from "react-dom/client";
 import { createStore } from "starfx";
 import { Provider } from "starfx/react";
 import App from "./App.js";
-import { registry, schema } from "./schema.js";
+import { registry } from "./registry.js";
+import { schema } from "./schema.js";
 import { thunks } from "./thunks.js";
 import "./style.css";
 

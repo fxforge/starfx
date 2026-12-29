@@ -288,6 +288,11 @@ export function createStore(options: {
   return store;
 }
 
+/**
+ * @deprecated use {@link createStore}
+ */
+export const configureStore = createStore;
+
 function isSchema(value: unknown): value is Schema {
   return (
     typeof value === "object" &&

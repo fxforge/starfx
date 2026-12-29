@@ -1,5 +1,6 @@
 import { createThunks, mdw } from "starfx";
-import { folders, metadata } from "./store/schema.js";
+import { metadata } from "./store/registry.js";
+import { folders } from "./store/schema.js";
 
 export const thunks = createThunks();
 thunks.use(mdw.err);

@@ -7,7 +7,6 @@ import type {
   LoaderState,
 } from "../../types.js";
 import type { BaseSchema, SliceDefinition } from "../types.js";
-import { type KeyedActions, keyDraftAction } from "./draft-writes.js";
 
 interface PropId {
   id: string;
@@ -167,7 +166,7 @@ export interface LoaderOutput<
   M extends AnyState = AnyState,
   Key extends string = string,
 > extends BaseSchema<LoaderTable<M>, Key>,
-    KeyedActions<LoaderActions<M>, Key>,
+    LoaderActions<M>,
     LoaderSelectors<M> {
   schema: "loader";
   initialState: LoaderTable<M>;
@@ -246,16 +245,11 @@ export const createLoaders = <
       });
     },
   };
-  const keyed = keyDraftAction(name);
   return {
     name,
     schema: "loader",
     initialState,
-    start: keyed(actions.start),
-    success: keyed(actions.success),
-    error: keyed(actions.error),
-    reset: keyed(actions.reset),
-    resetByIds: keyed(actions.resetByIds),
+    ...actions,
     ...selectors,
   } satisfies LoaderOutput<M, Key>;
 };

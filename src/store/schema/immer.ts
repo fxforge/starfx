@@ -3,12 +3,6 @@ import { type Draft, enablePatches, produceWithPatches } from "immer";
 import { API_ACTION_PREFIX } from "../../action.js";
 import { type BaseMiddleware, compose } from "../../compose.js";
 import { StoreUpdateContext } from "../context.js";
-import {
-  draftSliceKey,
-  draftWriteOwner,
-  getDraftActionOwner,
-  isKeyedWrite,
-} from "../slice/draft-writes.js";
 import { slice } from "../slice/index.js";
 import type {
   BoundSliceMap,
@@ -20,7 +14,6 @@ import type {
   StoreUpdater,
   UpdaterCtx,
 } from "../types.js";
-import { draftUpdates } from "../types.js";
 import { asBatch, createSchemaBase, type setupSchema } from "./binding.js";
 
 let patchesEnabled = false;
@@ -80,28 +73,6 @@ function makeImmerSchema<O extends SchemaMap>(
     patchesEnabled = true;
   }
   const { slices, initialState, snapshotSlot, registered } = base;
-  const keys = new Set(Object.keys(slices));
-  const writeOwners = new Set<object>();
-  for (const slice of Object.values(slices)) {
-    if (!slice) continue;
-    for (const helper of Object.values(slice)) {
-      const owner = getDraftActionOwner(helper);
-      if (owner) writeOwners.add(owner);
-    }
-  }
-
-  function checkDraft(write: object) {
-    if (!isKeyedWrite(write)) return;
-    if (!keys.has(write[draftSliceKey])) {
-      throw new Error(
-        `Draft write targets an unregistered slice: ${write[draftSliceKey]}`,
-      );
-    }
-    if (!writeOwners.has(write[draftWriteOwner])) {
-      throw new Error("Write belongs to a different schema.");
-    }
-  }
-
   const composedMdw = compose<SchemaUpdateContext<O>>(middleware);
 
   function* update<Updates extends SchemaUpdater<O> | SchemaUpdater<O>[]>(
@@ -114,7 +85,6 @@ function makeImmerSchema<O extends SchemaMap>(
       SliceFromSchema<O>
     >[];
     const read = slot.getSnapshot;
-    for (const updater of updates) checkDraft(updater);
     const [snapshot, patches] = produceWithPatches(read(), (draft) => {
       updates.forEach((updater) => {
         updater(draft);
@@ -158,7 +128,6 @@ function makeImmerSchema<O extends SchemaMap>(
 
   const schema = {
     ...slices,
-    [draftUpdates]: update,
     snapshotSlot,
     update,
     initialState,

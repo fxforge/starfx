@@ -1,6 +1,5 @@
 import type { Draft } from "immer";
 import type { BaseSchema, SliceDefinition, SliceState } from "../types.js";
-import { type KeyedActions, keyDraftAction } from "./draft-writes.js";
 
 type NumRootState = SliceState<number>;
 
@@ -17,7 +16,7 @@ export interface NumSelectors<Key extends string = string> {
 
 export interface NumOutput<Key extends string = string>
   extends BaseSchema<number, Key>,
-    KeyedActions<NumActions, Key>,
+    NumActions,
     NumSelectors<Key> {
   schema: "num";
   initialState: number;
@@ -55,15 +54,11 @@ export function createNum<Key extends string>({
       state[name] = initialState;
     },
   };
-  const keyed = keyDraftAction(name);
   return {
     name,
     schema: "num",
     initialState,
-    set: keyed(actions.set),
-    increment: keyed(actions.increment),
-    decrement: keyed(actions.decrement),
-    reset: keyed(actions.reset),
+    ...actions,
     select: (state) => state[name],
   } satisfies NumOutput<Key>;
 }

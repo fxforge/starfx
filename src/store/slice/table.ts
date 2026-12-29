@@ -1,7 +1,6 @@
 import type { Draft, Immutable } from "immer";
 import type { IdProp } from "../../types.js";
 import type { BaseSchema, SliceDefinition, SliceState } from "../types.js";
-import { type KeyedActions, keyDraftAction } from "./draft-writes.js";
 import {
   memoizeTableSelectors,
   type TableReadSelectors,
@@ -76,7 +75,7 @@ export interface TableOutput<
   Key extends string = string,
   Found = Immutable<Entity> | undefined,
 > extends BaseSchema<Record<IdProp, Entity>, Key>,
-    KeyedActions<TableActions<Entity>, Key>,
+    TableActions<Entity>,
     TableSelectors<Entity, Found> {
   schema: "table";
   initialState: Record<IdProp, Entity>;
@@ -161,18 +160,12 @@ export function createTable<Entity = unknown, Key extends string = string>({
       state[name] = initialState as Draft<TableData<Entity>>;
     },
   };
-  const keyed = keyDraftAction(name);
   return {
     name,
     schema: "table",
     initialState,
     empty: isFactory(empty) ? empty() : empty,
-    add: keyed(actions.add),
-    set: keyed(actions.set),
-    remove: keyed(actions.remove),
-    patch: keyed(actions.patch),
-    merge: keyed(actions.merge),
-    reset: keyed(actions.reset),
+    ...actions,
     ...selectors,
   } satisfies TableOutput<Entity, Key>;
 }

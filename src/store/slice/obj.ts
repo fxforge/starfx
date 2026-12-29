@@ -1,7 +1,6 @@
 import type { Draft, Immutable } from "immer";
 import type { AnyState } from "../../types.js";
 import type { BaseSchema, SliceDefinition, SliceState } from "../types.js";
-import { type KeyedActions, keyDraftAction } from "./draft-writes.js";
 
 export interface ObjActions<V extends AnyState> {
   set: (v: V) => (s: Draft<SliceState<V>>) => void;
@@ -17,7 +16,7 @@ export interface ObjSelectors<V extends AnyState, Key extends string = string> {
 
 export interface ObjOutput<V extends AnyState, Key extends string = string>
   extends BaseSchema<V, Key>,
-    KeyedActions<ObjActions<V>, Key>,
+    ObjActions<V>,
     ObjSelectors<V, Key> {
   schema: "obj";
   initialState: V;
@@ -52,14 +51,11 @@ export function createObj<V extends AnyState, Key extends string = string>({
       target[prop.key] = prop.value;
     },
   };
-  const keyed = keyDraftAction(name);
   return {
     name,
     schema: "obj",
     initialState,
-    set: keyed(actions.set),
-    reset: keyed(actions.reset),
-    update: keyed(actions.update),
+    ...actions,
     select: (state) => state[name],
   } satisfies ObjOutput<V, Key>;
 }

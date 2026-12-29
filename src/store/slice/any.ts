@@ -1,6 +1,5 @@
 import type { Draft, Immutable } from "immer";
 import type { BaseSchema, SliceDefinition, SliceState } from "../types.js";
-import { type KeyedActions, keyDraftAction } from "./draft-writes.js";
 
 type AnyRootState<V> = SliceState<V>;
 
@@ -15,7 +14,7 @@ export interface AnySelectors<V = unknown, Key extends string = string> {
 
 export interface AnyOutput<V = unknown, Key extends string = string>
   extends BaseSchema<V, Key>,
-    KeyedActions<AnyActions<V>, Key>,
+    AnyActions<V>,
     AnySelectors<V, Key> {
   schema: "any";
   initialState: V;
@@ -45,13 +44,11 @@ export function createAny<V, Key extends string = string>({
       state[name] = initialState as Draft<AnyRootState<V>>[string];
     },
   };
-  const keyed = keyDraftAction(name);
   return {
     name,
     schema: "any",
     initialState,
-    set: keyed(actions.set),
-    reset: keyed(actions.reset),
+    ...actions,
     select: (state) => state[name],
   } satisfies AnyOutput<V, Key>;
 }

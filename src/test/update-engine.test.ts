@@ -1,4 +1,4 @@
-import { createScope, Ok } from "../index.js";
+import { Ok } from "../index.js";
 import {
   createPersistor,
   createSchema,
@@ -33,33 +33,6 @@ test("each Immer schema applies its own patches without changing its neighbor", 
 
   expect(store.getState().default).toBe(before.default);
   expect(store.getState().local).toEqual({ count: 2 });
-});
-
-test("Immer checks the whole batch for the declaring schema before applying writes", async () => {
-  const schema = createSchema({ count: slice.num()("count") });
-  const other = createSchema({ count: slice.num()("count") });
-  const [scope, destroy] = createScope();
-  const [second, destroySecond] = createScope();
-  try {
-    const a = createStore({ schema, scope });
-    const b = createStore({ schema, scope: second });
-    const addOne = schema.count.increment();
-    const result = await a.run(() =>
-      schema.update([addOne, other.count.increment()]),
-    );
-    expect(result).toMatchObject({
-      ok: false,
-      error: { message: "Write belongs to a different schema." },
-    });
-    expect(a.getState().count).toBe(0);
-    await a.run(() => schema.update([addOne, schema.count.increment(2)]));
-    await b.run(() => schema.update(addOne));
-    expect(a.getState().count).toBe(3);
-    expect(b.getState().count).toBe(1);
-  } finally {
-    await destroy();
-    await destroySecond();
-  }
 });
 
 test("table set and table and loader resets replace the whole slice", async () => {

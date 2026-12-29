@@ -8,7 +8,6 @@ import type { AnyAction, AnyState } from "../types.js";
 import type { Schema } from "./schema/binding.js";
 import type {
   AnyImmerSchema,
-  draftUpdates,
   FxStore,
   RegistryStore,
   SingleSchemaStore,
@@ -27,7 +26,7 @@ type StoreContextValue = Omit<
 > & {
   schema: Schema;
   schemas: Record<string, Schema>;
-  update?: AnyImmerSchema[typeof draftUpdates];
+  update?: AnyImmerSchema["update"];
   reset?: AnyImmerSchema["reset"];
   getState: () => AnyState;
   getDefaultState: () => AnyState;

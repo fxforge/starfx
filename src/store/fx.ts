@@ -1,4 +1,5 @@
 import type { Operation, Result } from "effection";
+import { createApi } from "effection/experimental";
 import type { Immutable } from "immer";
 import { getIdFromAction, take } from "../action.js";
 import { parallel, safe } from "../fx/index.js";
@@ -12,6 +13,32 @@ import type {
 import { expectStore } from "./context.js";
 import type { LoaderOutput } from "./slice/loaders.js";
 import type { StoreUpdater, UpdaterCtx } from "./types.js";
+
+interface StoreUpdateApi {
+  updateStore<S extends AnyState>(
+    updater: StoreUpdater<S> | StoreUpdater<S>[],
+  ): Operation<UpdaterCtx<S>>;
+}
+
+const storeUpdateApi = createApi<StoreUpdateApi>("starfx:store-update", {
+  *updateStore<S extends AnyState>(
+    updater: StoreUpdater<S> | StoreUpdater<S>[],
+  ): Operation<UpdaterCtx<S>> {
+    const store = yield* expectStore();
+    if (!store.update) {
+      throw new Error(
+        "This store has no draft update API. Use schema.update().",
+      );
+    }
+    const result = yield* store.update(
+      // biome-ignore lint/nursery/noUnsafeTypeAssertion: store context erases the caller's state shape.
+      updater as StoreUpdater<AnyState> | StoreUpdater<AnyState>[],
+    );
+    // biome-ignore lint/nursery/noUnsafeTypeAssertion: the generic API preserves the caller's result shape.
+    return result as UpdaterCtx<S>;
+  },
+});
+export default storeUpdateApi;
 
 /**
  * Apply a store updater within the current store context.
@@ -54,21 +81,7 @@ import type { StoreUpdater, UpdaterCtx } from "./types.js";
  * ]);
  * ```
  */
-export function* updateStore<S extends AnyState>(
-  updater: StoreUpdater<S> | StoreUpdater<S>[],
-): Operation<UpdaterCtx<S>> {
-  const store = yield* expectStore();
-  if (!store.update) {
-    // had to cast the store since StoreContext has a generic store type
-    throw new Error("This store has no draft update API. Use schema.update().");
-  }
-  const ctx = yield* store.update(
-    // biome-ignore lint/nursery/noUnsafeTypeAssertion: store context erases the default schema state.
-    updater as StoreUpdater<AnyState> | StoreUpdater<AnyState>[],
-  );
-  // biome-ignore lint/nursery/noUnsafeTypeAssertion: caller supplies the schema type erased by StoreContext.
-  return ctx as UpdaterCtx<S>;
-}
+export const updateStore = storeUpdateApi.operations.updateStore;
 
 /**
  * Evaluate a selector against the current store state.

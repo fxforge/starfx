@@ -1,10 +1,4 @@
-import {
-  createSchema,
-  createStore,
-  select,
-  slice,
-  updateStore,
-} from "../store/index.js";
+import { createSchema, createStore, select, slice } from "../store/index.js";
 import { expect, test } from "../test.js";
 
 interface User {
@@ -50,31 +44,12 @@ test("schema selectors read the local snapshot and slice writes stay unchanged",
   );
 });
 
-test("slice writes require their own key and compatible row type", async () => {
+test("schema update accepts built-in slice writes", async () => {
   const schema = createSchema({
     users: slice.table<UserWithRoles>(),
     count: slice.num(),
   });
   const store = createStore({ schema });
-  const other = createSchema({
-    users: slice.table<User>(),
-    total: slice.num(),
-  });
-  const unexpected = slice.loaders()("loaders");
-  const missing = other.total.increment();
-
-  function checkTypes() {
-    // @ts-expect-error A numeric write to another slice is not a write to count.
-    schema.update(missing);
-    // @ts-expect-error The row type under the same key does not match.
-    schema.update(other.users.add({ user: emptyUser }));
-    // @ts-expect-error Built-in loader writes are not universal.
-    schema.update(unexpected.start({ id: "request" }));
-    // @ts-expect-error The store-level method accepts raw draft callbacks only.
-    store.update(missing);
-  }
-  void checkTypes;
-
   const result = await store.run(() =>
     schema.update([
       schema.users.add({ user: { ...emptyUser, roles: [] } }),
@@ -82,14 +57,6 @@ test("slice writes require their own key and compatible row type", async () => {
     ]),
   );
   expect(result.ok).toBe(true);
-  const prior = store.getState();
-  // The legacy context helper cannot check the active schema at compile time.
-  const rejected = await store.run(() => updateStore(missing));
-  expect(rejected).toMatchObject({
-    ok: false,
-    error: { message: expect.stringContaining("unregistered slice: total") },
-  });
-  expect(store.getState()).toBe(prior);
 });
 
 test("default schema", async () => {

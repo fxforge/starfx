@@ -16,6 +16,7 @@ import {
 } from "../inspector.js";
 import type { AnyAction, AnyState } from "../types.js";
 import { StoreContext, StoreUpdateContext } from "./context.js";
+import storeUpdateApi from "./fx.js";
 import { createRun } from "./run.js";
 import type { Schema } from "./schema/binding.js";
 import type {
@@ -28,7 +29,7 @@ import type {
   SliceFromSchema,
   StoreSchemaRegistry,
 } from "./types.js";
-import { DEFAULT_SCHEMA_KEY, draftUpdates } from "./types.js";
+import { DEFAULT_SCHEMA_KEY } from "./types.js";
 
 type StoreContextValue =
   ReturnType<typeof StoreContext.expect> extends Operation<infer T> ? T : never;
@@ -147,6 +148,13 @@ export function createStore(options: {
   }
 
   const scope = initScope ?? createScope();
+  scope.around(storeUpdateApi, {
+    updateStore(args, next) {
+      if (!supportsDraftUpdates(baseSchema)) return next(...args);
+      // biome-ignore lint/nursery/noUnsafeTypeAssertion: the schema type is erased in this store implementation.
+      return baseSchema.update(args[0]) as ReturnType<typeof next>;
+    },
+  });
 
   const listeners = new Set<Listener>();
 
@@ -204,7 +212,7 @@ export function createStore(options: {
     getDefaultState,
     ...(supportsDraftUpdates(baseSchema)
       ? {
-          update: baseSchema[draftUpdates],
+          update: baseSchema.update,
           reset: baseSchema.reset,
         }
       : {}),
@@ -294,5 +302,10 @@ function isSchema(value: unknown): value is Schema {
 }
 
 function supportsDraftUpdates(value: Schema): value is AnyImmerSchema {
-  return draftUpdates in value && typeof value[draftUpdates] === "function";
+  return (
+    "update" in value &&
+    typeof value.update === "function" &&
+    "reset" in value &&
+    typeof value.reset === "function"
+  );
 }

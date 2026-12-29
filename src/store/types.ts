@@ -4,7 +4,6 @@ import type { BaseCtx } from "../compose.js";
 import type { AnyAction, AnyState } from "../types.js";
 import type { createRun } from "./run.js";
 import type { Schema, SchemaWithSlices } from "./schema/binding.js";
-import { type BindDraftSlice, draftSliceKey } from "./slice/draft-writes.js";
 import type { LoaderOutput } from "./slice/loaders.js";
 import type { TableOutput } from "./slice/table.js";
 
@@ -12,10 +11,6 @@ import type { TableOutput } from "./slice/table.js";
  * A function that applies mutations to the store state.
  */
 export type StoreUpdater<S extends AnyState> = (s: Draft<S>) => S | void;
-type RawDraftUpdater<S extends AnyState> = StoreUpdater<S> & {
-  [draftSliceKey]?: never;
-};
-
 export type SliceActionFn<S, P = unknown, R = void> = (
   p: P,
 ) => (s: Draft<S>) => R;
@@ -86,13 +81,13 @@ type RebindSelector<Selector, Key extends string> = Selector extends (
   : Selector;
 
 type RebindSlice<Slice, Key extends string> = {
-  [Property in keyof BindDraftSlice<Slice, Key>]: Property extends "name"
+  [Property in keyof Slice]: Property extends "name"
     ? Key
     : Property extends "select"
       ? Slice extends { select: infer Selector }
         ? RebindSelector<Selector, Key>
-        : BindDraftSlice<Slice, Key>[Property]
-      : BindDraftSlice<Slice, Key>[Property];
+        : Slice[Property]
+      : Slice[Property];
 };
 
 export type BoundSlice<Definition, Key extends string> = Definition extends (
@@ -131,10 +126,8 @@ export interface BuiltinSchemaMap {
  */
 export type FxMap = SchemaMap & BuiltinSchemaMap;
 
-export const draftUpdates = Symbol("starfx:draft-updates");
-
 export interface AnyImmerSchema extends Schema {
-  [draftUpdates](
+  update(
     updaters: StoreUpdater<AnyState> | StoreUpdater<AnyState>[],
   ): Operation<UpdaterCtx<AnyState, unknown>>;
   reset(ignoreList?: PropertyKey[]): Operation<UpdaterCtx<AnyState, unknown>>;
@@ -159,7 +152,7 @@ export type StoreSchemaRegistry<TDefault extends Schema = Schema> = Record<
 type StoreWithOptionalDrafts<
   S extends AnyState,
   TSchemas extends StoreSchemaRegistry,
-> = typeof draftUpdates extends keyof TSchemas[DefaultSchemaKey]
+> = "reset" extends keyof TSchemas[DefaultSchemaKey]
   ? FxStore<S, TSchemas, SnapshotOf<TSchemas[DefaultSchemaKey]>>
   : Omit<FxStore<S, TSchemas>, "update" | "reset">;
 
@@ -197,13 +190,12 @@ export type DraftSlices<O extends SchemaMap> = {
 };
 
 export type SchemaUpdater<O extends SchemaMap> =
-  | RawDraftUpdater<SliceFromSchema<O>>
+  | StoreUpdater<SliceFromSchema<O>>
   | {
       [K in keyof O]: SliceActionUpdater<DraftSlices<O>[K]>;
     }[keyof O];
 
 export type ImmerSchema<O extends SchemaMap = FxMap> = SchemaWithSlices<O> & {
-  readonly [draftUpdates]: FxStore<SliceFromSchema<O>>["update"];
   update: (
     u: SchemaUpdater<O> | SchemaUpdater<O>[],
   ) => Operation<
@@ -234,7 +226,7 @@ export interface FxStore<
   getScope: () => Scope;
   getState: () => S;
   update: (
-    upds: RawDraftUpdater<Writable> | RawDraftUpdater<Writable>[],
+    upds: StoreUpdater<Writable> | StoreUpdater<Writable>[],
   ) => Operation<UpdaterCtx<Writable>>;
   reset: (ignoreList?: (keyof Writable)[]) => Operation<UpdaterCtx<Writable>>;
   subscribe: (fn: Listener) => () => void;

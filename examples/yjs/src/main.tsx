@@ -16,7 +16,8 @@ async function init() {
   });
   // Thunk registration is a task; wait here only for the first storage snapshot.
   const started = await store.run(folders.ready);
-  if (!started.ok) throw started.error;
+  if (!started.ok)
+    throw started.cause ?? new Error("Schema initialization failed");
   const root = document.getElementById("root");
   if (!root) throw new Error("Missing app root");
   ReactDOM.createRoot(root).render(

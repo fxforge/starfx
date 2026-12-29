@@ -8,6 +8,9 @@
 | [Vite + React](./vite-react) | `pnpm dev vite-react` |
 | [Parcel + React](./parcel-react) | `pnpm dev parcel-react` |
 | [Yjs](./yjs) | `pnpm dev yjs-example` |
+| [Loro](./loro) | `pnpm dev loro-example` |
+| [Automerge](./automerge) | `pnpm dev automerge-example` |
+| [Patchwork](./patchwork) | `pnpm dev patchwork` |
 
 Restart the example command after editing `starfx` source to rebuild the library. To build one example for production, run `pnpm --filter vite-react... build` with the example's workspace name.
 

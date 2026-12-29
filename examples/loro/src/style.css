@@ -1,0 +1,34 @@
+body {
+  margin: 0;
+  background: #f4f6fa;
+  color: #202a36;
+  font-family: ui-sans-serif, system-ui, sans-serif;
+}
+
+main {
+  max-width: 42rem;
+  margin: 4rem auto;
+  padding: 2rem;
+  background: white;
+  border-radius: 1rem;
+  box-shadow: 0 1rem 3rem #23334412;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+button {
+  padding: 0.65rem 0.9rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: #4d55d9;
+  color: white;
+  cursor: pointer;
+}
+
+li {
+  padding: 0.35rem 0;
+}

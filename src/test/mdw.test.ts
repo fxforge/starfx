@@ -44,7 +44,7 @@ test("loader middleware updates the registered default loaders slice", async () 
       },
     ),
   );
-  if (!result.ok) throw result.error;
+  if (!result.ok) throw result.cause ?? new Error("Operation failed");
   expect(status).toBe("loading");
   expect(
     schema.loaders.selectById(store.getState(), { id: "task" }).status,

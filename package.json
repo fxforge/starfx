@@ -31,8 +31,8 @@
     "template": "node ./api-type-template.mts",
     "template:check": "node ./api-type-template.mts --check",
     "build": "pnpm run template:check && tsdown",
-    "api:check": "pnpm build && vitest run src/test/public-api.test.ts",
-    "api:update": "pnpm build && vitest run src/test/public-api.test.ts -u",
+    "api:update": "UPDATE_SNAPSHOT=1 pnpm build",
+    "api:ui": "tsnapi ui",
     "dev": "sh -c 'exec pnpm --fail-if-no-match --filter \"$1...\" start' --",
     "verify": "pnpm --filter '*' run --if-present verify:checks",
     "covector": "covector"

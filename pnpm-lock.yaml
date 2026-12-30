@@ -211,6 +211,9 @@ catalogs:
       specifier: ^5.1.2
       version: 5.1.2
 
+patchedDependencies:
+  tsnapi@1.6.1: 07de96c2295453aa44096d38cd728e35208fd9d22b79b16b90e9a2a5932a6c8e
+
 importers:
 
   .:
@@ -263,7 +266,7 @@ importers:
         version: 0.23.13(@arethetypeswrong/core@0.18.5)(typescript@6.0.3)
       tsnapi:
         specifier: ^1.6.1
-        version: 1.6.1(srvx@1.0.11)(vitest@5.1.2(@types/node@22.15.29)(jsdom@31.0.1)(vite@8.4.0(@types/node@22.15.29)(yaml@2.9.1)))
+        version: 1.6.1(patch_hash=07de96c2295453aa44096d38cd728e35208fd9d22b79b16b90e9a2a5932a6c8e)(srvx@1.0.11)(vitest@5.1.2(@types/node@22.15.29)(jsdom@31.0.1)(vite@8.4.0(@types/node@22.15.29)(yaml@2.9.1)))
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
@@ -4853,7 +4856,7 @@ snapshots:
       - tsrs
       - vue-tsc
 
-  tsnapi@1.6.1(srvx@1.0.11)(vitest@5.1.2(@types/node@22.15.29)(jsdom@31.0.1)(vite@8.4.0(@types/node@22.15.29)(yaml@2.9.1))):
+  tsnapi@1.6.1(patch_hash=07de96c2295453aa44096d38cd728e35208fd9d22b79b16b90e9a2a5932a6c8e)(srvx@1.0.11)(vitest@5.1.2(@types/node@22.15.29)(jsdom@31.0.1)(vite@8.4.0(@types/node@22.15.29)(yaml@2.9.1))):
     dependencies:
       '@devframes/service-shiki': 1.6.0(devframe@1.6.0(cac@7.1.1)(srvx@1.0.11))
       '@vitest/utils': 5.1.2

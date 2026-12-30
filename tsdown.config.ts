@@ -14,8 +14,9 @@ export default defineConfig({
   dts: true,
   attw: { profile: "esm-only" },
   clean: true,
+  sourcemap: false,
   target: "es2020",
   plugins: [
-    ApiSnapshot({ outputDir: "src/test/__snapshots__/tsnapi/build/starfx" }),
+    ApiSnapshot({ outputDir: "src/test/__snapshots__/tsnapi" }),
   ],
 });

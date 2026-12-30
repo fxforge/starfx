@@ -33,3 +33,6 @@ allowBuilds:
   esbuild: false
   lmdb: false
   msgpackr-extract: false
+
+patchedDependencies:
+  tsnapi@1.6.1: patches/tsnapi@1.6.1.patch

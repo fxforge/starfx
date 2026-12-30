@@ -1,0 +1,31 @@
+diff --git a/dist/cli-C8Q8gHC7.mjs b/dist/cli-C8Q8gHC7.mjs
+index aadb3b11f26861f92bfbae14810fa091d6df5b6d..de8546c7a6b53eabf7df7b8095f6b529f5cd175f 100644
+--- a/dist/cli-C8Q8gHC7.mjs
++++ b/dist/cli-C8Q8gHC7.mjs
+@@ -325,7 +325,8 @@ function entryNameToStem(name) {
+ const COMMON_TEST_DIRS = [
+ 	"test",
+ 	"tests",
+-	"__tests__"
++	"__tests__",
++	"src/test"
+ ];
+ /**
+ * Repo-relative candidate paths for a committed snapshot surface.
+@@ -356,6 +357,7 @@ function snapshotCandidates(pkgRelDir, outputDir, pkgName, stem, ext) {
+ 	const candidates = [];
+ 	for (const base of bases) {
+ 		candidates.push(join(base, outputDir, `${stem}${ext}`));
++		candidates.push(join(base, outputDir, "build", pkgName, `${stem}${ext}`));
+ 		candidates.push(join(base, outputDir, pkgName, `${stem}${ext}`));
+ 	}
+ 	return candidates;
+@@ -533,6 +535,8 @@ async function buildPackage(pkg, base, compare, isDiff, ctxs) {
+ async function buildPackageCtxs(root) {
+ 	const isWorkspace = readWorkspacePatterns(root).length > 0;
+ 	const dirs = discoverPackages(root).filter((dir) => !isWorkspace || !isPrivatePackage(dir));
++	const rootDir = resolve(root);
++	if (isWorkspace && !dirs.includes(rootDir) && !isPrivatePackage(rootDir)) dirs.unshift(rootDir);
+ 	const ctxs = [];
+ 	for (const dir of dirs) {
+ 		const name = readPackageName(dir) ?? relative(root, dir) ?? dir;

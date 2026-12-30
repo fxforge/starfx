@@ -1,6 +1,7 @@
 import { Err, Ok, type Operation, type Result } from "effection";
 import type { AnyState, Next } from "../types.js";
-import { select, updateStore } from "./fx.js";
+import { expectStore } from "./context.js";
+import { updateStore } from "./fx.js";
 import type { UpdaterCtx } from "./types.js";
 
 /**
@@ -111,7 +112,8 @@ export function shallowReconciler<S extends AnyState>(
  *
  * @example Basic setup
  * ```ts
- * import { createPersistor, createLocalStorageAdapter } from 'starfx';
+ * import { createPersistor, createLocalStorageAdapter, createStore, shallowReconciler } from 'starfx';
+ * import { schema } from './schema';
  *
  * const persistor = createPersistor({
  *   adapter: createLocalStorageAdapter(),
@@ -120,8 +122,13 @@ export function shallowReconciler<S extends AnyState>(
  *   reconciler: shallowReconciler,
  * });
  *
- * // In your app initialization
- * store.run(persistor.rehydrate);
+ * const store = createStore({
+ *   schema,
+ *   tasks: [function* rehydrate() {
+ *     const result = yield* persistor.rehydrate();
+ *     if (!result.ok) console.error(result.error);
+ *   }],
+ * });
  * ```
  */
 export function createPersistor<S extends AnyState>({
@@ -137,7 +144,7 @@ export function createPersistor<S extends AnyState>({
     if (!persistedState.ok) {
       return Err(persistedState.error);
     }
-    let stateFromStorage = persistedState.value as Partial<S>;
+    let stateFromStorage = persistedState.value;
 
     if (transform) {
       try {
@@ -147,11 +154,15 @@ export function createPersistor<S extends AnyState>({
       }
     }
 
-    const state = yield* select((s) => s);
-    const nextState = reconciler(state as S, stateFromStorage);
+    const store = yield* expectStore();
+    const nextState = reconciler(
+      // biome-ignore lint/nursery/noUnsafeTypeAssertion: persistence is parameterized by the caller's state.
+      store.getDefaultState() as S,
+      stateFromStorage,
+    );
     yield* updateStore<S>((state) => {
-      Object.keys(nextState).forEach((key: keyof S) => {
-        state[key] = nextState[key];
+      Object.entries(nextState).forEach(([key, value]) => {
+        Reflect.set(state, key, value);
       });
     });
 
@@ -181,9 +192,12 @@ export function persistStoreMdw<S extends AnyState>({
   key,
   transform,
 }: PersistProps<S>) {
-  return function* (_: UpdaterCtx<S>, next: Next) {
+  return function* (ctx: Pick<UpdaterCtx<S>, "getState">, next: Next) {
     yield* next();
-    const state = yield* select((s: S) => s);
+    const state =
+      ctx.getState?.() ??
+      // biome-ignore lint/nursery/noUnsafeTypeAssertion: store context intentionally erases the state type.
+      ((yield* expectStore()).getDefaultState() as S);
 
     let transformedState: Partial<S> = state;
     if (transform) {
@@ -202,7 +216,7 @@ export function persistStoreMdw<S extends AnyState>({
 
     const allowedState = allowlist.reduce<Partial<S>>((acc, key) => {
       if (key in transformedState) {
-        acc[key] = transformedState[key] as S[keyof S];
+        acc[key] = transformedState[key];
       }
       return acc;
     }, {});

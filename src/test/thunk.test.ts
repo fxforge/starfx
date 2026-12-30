@@ -1,11 +1,5 @@
 import { API_ACTION_PREFIX } from "../action.js";
-import type {
-  CreateAction,
-  CreateActionWithPayload,
-  Next,
-  Operation,
-  ThunkCtx,
-} from "../index.js";
+import type { Next, Operation, ThunkCtx } from "../index.js";
 import {
   call,
   createThunks,
@@ -15,22 +9,19 @@ import {
   takeEvery,
   waitFor,
 } from "../index.js";
-import type { IfAny } from "../query/types.js";
-import { createStore, updateStore } from "../store/index.js";
+import {
+  createSchema,
+  createStore,
+  slice,
+  updateStore,
+} from "../store/index.js";
 import { describe, expect, test } from "../test.js";
 
+// biome-ignore lint/suspicious/noExplicitAny: matches ThunkCtx<any> default required by createThunks<RoboCtx>()
 interface RoboCtx<D = Record<string, unknown>, P = any> extends ThunkCtx<P> {
   url: string;
   request: { method: string; body?: Record<string, unknown> };
   response: D;
-  name: string;
-  key: string;
-  action: any;
-  actionFn: IfAny<
-    P,
-    CreateAction<ThunkCtx<any>, any>,
-    CreateActionWithPayload<ThunkCtx<P>, P, any>
-  >;
 }
 
 interface User {
@@ -147,9 +138,11 @@ test("when create a query fetch pipeline - execute all middleware and save to re
   api.use(processTickets);
   const fetchUsers = api.create("/users", { supervisor: takeEvery });
 
-  const store = createStore<TestState>({
-    initialState: { users: {}, tickets: {} },
+  const schema = createSchema({
+    users: slice.table<User>()("users"),
+    tickets: slice.table<Ticket>()("tickets"),
   });
+  const store = createStore({ schema });
   store.run(api.register);
 
   store.dispatch(fetchUsers());
@@ -185,9 +178,11 @@ test("when providing a generator the to api.create function - should call that g
     },
   );
 
-  const store = createStore<TestState>({
-    initialState: { users: {}, tickets: {} },
+  const schema = createSchema({
+    users: slice.table<User>()("users"),
+    tickets: slice.table<Ticket>()("tickets"),
   });
+  const store = createStore({ schema });
   store.run(api.register);
 
   store.dispatch(fetchTickets());
@@ -199,7 +194,7 @@ test("when providing a generator the to api.create function - should call that g
 
 test("error handling", () => {
   expect.assertions(1);
-  let called;
+  let called = false;
   const api = createThunks<RoboCtx>();
   api.use(api.routes());
   api.use(function* upstream(_, next) {
@@ -215,7 +210,7 @@ test("error handling", () => {
 
   const action = api.create("/error", { supervisor: takeEvery });
 
-  const store = createStore({ initialState: {} });
+  const store = createStore({ schema: createSchema() });
   store.run(api.register);
   store.dispatch(action());
   expect(called).toBe(true);
@@ -241,7 +236,7 @@ test("error handling inside create", () => {
       }
     },
   );
-  const store = createStore({ initialState: {} });
+  const store = createStore({ schema: createSchema() });
   store.run(api.register);
   store.dispatch(action());
   expect(called).toBe(true);
@@ -270,9 +265,7 @@ test("error inside endpoint mdw", () => {
   );
 
   const store = createStore({
-    initialState: {
-      users: {},
-    },
+    schema: createSchema({ users: slice.table<User>()("users") }),
   });
   store.run(query.register);
   store.dispatch(fetchUsers());
@@ -305,7 +298,7 @@ test("create fn is an array", () => {
     },
   ]);
 
-  const store = createStore({ initialState: {} });
+  const store = createStore({ schema: createSchema() });
   store.run(api.register);
   store.dispatch(action());
 });
@@ -337,7 +330,7 @@ test("run() on endpoint action - should run the effect", () => {
     },
   );
 
-  const store = createStore({ initialState: {} });
+  const store = createStore({ schema: createSchema() });
   store.run(api.register);
   store.dispatch(action2());
   expect(acc).toBe("ab");
@@ -378,7 +371,7 @@ test("run() on endpoint action with payload - should run the effect", () => {
     },
   );
 
-  const store = createStore({ initialState: {} });
+  const store = createStore({ schema: createSchema() });
   store.run(api.register);
   store.dispatch(action2());
   expect(acc).toBe("ab");
@@ -425,7 +418,7 @@ test("middleware order of execution", async () => {
     },
   );
 
-  const store = createStore({ initialState: {} });
+  const store = createStore({ schema: createSchema() });
   store.run(api.register);
   store.dispatch(action());
 
@@ -459,7 +452,7 @@ test("retry with actionFn", async () => {
     }
   });
 
-  const store = createStore({ initialState: {} });
+  const store = createStore({ schema: createSchema() });
   store.run(api.register);
   store.dispatch(action());
 
@@ -494,7 +487,7 @@ test("retry with actionFn with payload", async () => {
     },
   );
 
-  const store = createStore({ initialState: {} });
+  const store = createStore({ schema: createSchema() });
   store.run(api.register);
   store.dispatch(action({ page: 1 }));
 
@@ -529,7 +522,7 @@ test("should only call thunk once", () => {
     },
   );
 
-  const store = createStore({ initialState: {} });
+  const store = createStore({ schema: createSchema() });
   store.run(api.register);
   store.dispatch(action2());
   expect(acc).toBe("a");
@@ -539,7 +532,7 @@ test("should be able to create thunk after `register()`", () => {
   expect.assertions(1);
   const api = createThunks<RoboCtx>();
   api.use(api.routes());
-  const store = createStore({ initialState: {} });
+  const store = createStore({ schema: createSchema() });
   store.run(api.register);
 
   let acc = "";
@@ -559,7 +552,7 @@ test("should warn when calling thunk before registered", () => {
   };
   const api = createThunks<RoboCtx>();
   api.use(api.routes());
-  const store = createStore({ initialState: {} });
+  const store = createStore({ schema: createSchema() });
 
   const action = api.create("/users");
   store.dispatch(action());
@@ -571,7 +564,7 @@ test("it should call the api once even if we register it twice", () => {
   expect.assertions(1);
   const api = createThunks<RoboCtx>();
   api.use(api.routes());
-  const store = createStore({ initialState: {} });
+  const store = createStore({ schema: createSchema() });
   store.run(api.register);
   store.run(api.register);
 
@@ -591,7 +584,7 @@ test("should call the API only once, even if registered multiple times, with mul
   const api2 = createThunks<RoboCtx>();
   api2.use(api2.routes());
 
-  const store = createStore({ initialState: {} });
+  const store = createStore({ schema: createSchema() });
 
   store.run(api1.register);
   store.run(api1.register);
@@ -622,7 +615,7 @@ test("should unregister the thunk when the registration function exits", async (
   const api1 = createThunks<RoboCtx>();
   api1.use(api1.routes());
 
-  const store = createStore({ initialState: {} });
+  const store = createStore({ schema: createSchema() });
   const task = store.run(api1.register);
   await task.halt();
   store.run(api1.register);
@@ -640,8 +633,8 @@ test("should allow multiple stores to register a thunk", () => {
   expect.assertions(1);
   const api1 = createThunks<RoboCtx>();
   api1.use(api1.routes());
-  const storeA = createStore({ initialState: {} });
-  const storeB = createStore({ initialState: {} });
+  const storeA = createStore({ schema: createSchema() });
+  const storeB = createStore({ schema: createSchema() });
   storeA.run(api1.register);
   storeB.run(api1.register);
   let acc = "";
@@ -681,7 +674,7 @@ describe(".manage", () => {
     const thunk = createThunks<RoboCtx>();
     thunk.use(thunk.routes());
     thunk.manage("test:context", guessAge());
-    const store = createStore({ initialState: {} });
+    const store = createStore({ schema: createSchema() });
     store.run(thunk.register);
     let acc = "";
     const action = thunk.create("/users", function* (_payload, next) {
@@ -699,7 +692,7 @@ describe(".manage", () => {
     const thunk = createThunks<RoboCtx>();
     thunk.use(thunk.routes());
     const TestContext = thunk.manage("test:context", guessAge());
-    const store = createStore({ initialState: {} });
+    const store = createStore({ schema: createSchema() });
     store.run(thunk.register);
     let acc = "";
     const action = thunk.create("/users", function* (_payload, next) {
@@ -718,7 +711,7 @@ describe(".manage", () => {
     const thunk = createThunks<RoboCtx>();
     thunk.use(thunk.routes());
     const TestContext = thunk.manage("test:context", guessAge());
-    const store = createStore({ initialState: {} });
+    const store = createStore({ schema: createSchema() });
     store.run(thunk.register);
     let guess = 0;
     let cumulative: number | null = null;

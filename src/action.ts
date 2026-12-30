@@ -9,11 +9,13 @@ import {
   SignalQueueFactory,
   type Stream,
   spawn,
+  type Task,
 } from "effection";
 import { type ActionPattern, matcher } from "./matcher.js";
 import { createFilterQueue } from "./queue.js";
 import type {
   Action,
+  ActionFn,
   ActionFnWithPayload,
   ActionWithPayload,
   AnyAction,
@@ -63,7 +65,9 @@ export function useActions(pattern: ActionPattern): Stream<AnyAction, void> {
     [Symbol.iterator]: function* () {
       const actions = yield* ActionContext.expect();
       const match = matcher(pattern);
-      yield* SignalQueueFactory.set(() => createFilterQueue(match) as any);
+      yield* SignalQueueFactory.set(<T, TClose>() =>
+        createFilterQueue<T, TClose>((value) => match(value as AnyAction)),
+      );
       return yield* actions;
     },
   };
@@ -239,7 +243,7 @@ export function* takeLatest<T>(
   op: (action: AnyAction) => Operation<T>,
 ): Operation<void> {
   const fd = useActions(pattern);
-  let lastTask;
+  let lastTask: Task<T> | undefined;
 
   for (const action of yield* each(fd)) {
     if (lastTask) {
@@ -324,7 +328,10 @@ export function* waitFor(predicate: () => Operation<boolean>): Operation<void> {
  * Extract the deterministic id from an action or action-creator.
  */
 export function getIdFromAction(
-  action: ActionWithPayload<{ key: string }> | ActionFnWithPayload,
+  action:
+    | ActionWithPayload<{ key: string }>
+    | ActionFn
+    | ActionFnWithPayload<never>,
 ): string {
   return typeof action === "function" ? action.toString() : action.payload.key;
 }

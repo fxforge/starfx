@@ -1,7 +1,7 @@
 import { createApi, createSchema, mdw, slice } from "starfx";
 
 const emptyUser = { id: "", name: "" };
-export const [schema, initialState] = createSchema({
+export const schema = createSchema({
   users: slice.table({ empty: emptyUser }),
   cache: slice.table(),
   loaders: slice.loaders(),

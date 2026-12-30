@@ -1,11 +1,44 @@
 import type { Operation, Result } from "effection";
+import { createApi } from "effection/experimental";
+import type { Immutable } from "immer";
 import { getIdFromAction, take } from "../action.js";
 import { parallel, safe } from "../fx/index.js";
 import type { ThunkAction } from "../query/index.js";
-import type { ActionFnWithPayload, AnyState, LoaderState } from "../types.js";
-import { StoreContext } from "./context.js";
+import type {
+  ActionFn,
+  ActionFnWithPayload,
+  AnyState,
+  LoaderState,
+} from "../types.js";
+import { expectStore } from "./context.js";
 import type { LoaderOutput } from "./slice/loaders.js";
-import type { FxStore, StoreUpdater, UpdaterCtx } from "./types.js";
+import type { StoreUpdater, UpdaterCtx } from "./types.js";
+
+interface StoreUpdateApi {
+  updateStore<S extends AnyState>(
+    updater: StoreUpdater<S> | StoreUpdater<S>[],
+  ): Operation<UpdaterCtx<S>>;
+}
+
+const storeUpdateApi = createApi<StoreUpdateApi>("starfx:store-update", {
+  *updateStore<S extends AnyState>(
+    updater: StoreUpdater<S> | StoreUpdater<S>[],
+  ): Operation<UpdaterCtx<S>> {
+    const store = yield* expectStore();
+    if (!store.update) {
+      throw new Error(
+        "This store has no draft update API. Use schema.update().",
+      );
+    }
+    const result = yield* store.update(
+      // biome-ignore lint/nursery/noUnsafeTypeAssertion: store context erases the caller's state shape.
+      updater as StoreUpdater<AnyState> | StoreUpdater<AnyState>[],
+    );
+    // biome-ignore lint/nursery/noUnsafeTypeAssertion: the generic API preserves the caller's result shape.
+    return result as UpdaterCtx<S>;
+  },
+});
+export default storeUpdateApi;
 
 /**
  * Apply a store updater within the current store context.
@@ -48,15 +81,7 @@ import type { FxStore, StoreUpdater, UpdaterCtx } from "./types.js";
  * ]);
  * ```
  */
-export function* updateStore<S extends AnyState>(
-  updater: StoreUpdater<S> | StoreUpdater<S>[],
-): Operation<UpdaterCtx<S>> {
-  const store = yield* StoreContext.expect();
-  // had to cast the store since StoreContext has a generic store type
-  const st = store as FxStore<S>;
-  const ctx = yield* st.update(updater);
-  return ctx;
-}
+export const updateStore = storeUpdateApi.operations.updateStore;
 
 /**
  * Evaluate a selector against the current store state.
@@ -98,17 +123,13 @@ export function* updateStore<S extends AnyState>(
  * const activeUsers = yield* select(selectActiveUsers);
  * ```
  */
-export function select<S, R>(selectorFn: (s: S) => R): Operation<R>;
-export function select<S, R, P>(
-  selectorFn: (s: S, p: P) => R,
-  p: P,
-): Operation<R>;
-export function* select<S, R, P>(
-  selectorFn: (s: S, p?: P) => R,
-  p?: P,
+export function* select<S, Args extends unknown[], R>(
+  selectorFn: (s: S, ...args: Args) => R,
+  ...args: Args
 ): Operation<R> {
-  const store = yield* StoreContext.expect();
-  return selectorFn(store.getState() as S, p);
+  const store = yield* expectStore();
+  // biome-ignore lint/nursery/noUnsafeTypeAssertion: StoreContext intentionally exposes an erased state.
+  return selectorFn(store.getState() as S, ...args);
 }
 
 /**
@@ -143,21 +164,22 @@ export function* select<S, R, P>(
  * ```
  */
 export function* waitForLoader<M extends AnyState>(
-  loaders: LoaderOutput<M, AnyState>,
-  action: ThunkAction | ActionFnWithPayload,
-): Operation<LoaderState<M>> {
+  loaders: LoaderOutput<M>,
+  action: ThunkAction | ActionFn | ActionFnWithPayload<never>,
+): Operation<LoaderState<Immutable<M>>> {
   const id = getIdFromAction(action);
-  const selector = (s: AnyState) => loaders.selectById(s, { id });
+  const store = yield* expectStore();
+  const read = () => loaders.selectById(store.getDefaultState(), { id });
 
   // check for done state on init
-  let loader = yield* select(selector);
+  let loader = read();
   if (loader.isSuccess || loader.isError) {
     return loader;
   }
 
   while (true) {
     yield* take("*");
-    loader = yield* select(selector);
+    loader = read();
     if (loader.isSuccess || loader.isError) {
       return loader;
     }
@@ -178,11 +200,11 @@ export function* waitForLoader<M extends AnyState>(
  * ```
  */
 export function* waitForLoaders<M extends AnyState>(
-  loaders: LoaderOutput<M, AnyState>,
-  actions: (ThunkAction | ActionFnWithPayload)[],
-): Operation<Result<LoaderState<M>>[]> {
+  loaders: LoaderOutput<M>,
+  actions: (ThunkAction | ActionFn | ActionFnWithPayload<never>)[],
+): Operation<Result<LoaderState<Immutable<M>>>[]> {
   const ops = actions.map((action) => () => waitForLoader(loaders, action));
-  const group = yield* parallel<LoaderState<M>>(ops);
+  const group = yield* parallel(ops);
   return yield* group;
 }
 
@@ -201,8 +223,8 @@ export function* waitForLoaders<M extends AnyState>(
  * if (result.ok) { // result.value is the operation Result }
  * ```
  */
-export function createTracker<T, M extends Record<string, unknown>>(
-  loader: LoaderOutput<M, AnyState>,
+export function createTracker<T, M extends AnyState = AnyState>(
+  loader: LoaderOutput<M>,
 ) {
   return (id: string) => {
     return function* (
@@ -223,4 +245,12 @@ export function createTracker<T, M extends Record<string, unknown>>(
       return result;
     };
   };
+}
+
+export function scopeSelectors<Root, Local>(read: (root: Root) => Local) {
+  return <Args extends unknown[], Result>(
+    selector: (state: Local, ...args: Args) => Result,
+  ) =>
+    (root: Root, ...args: Args): Result =>
+      selector(read(root), ...args);
 }

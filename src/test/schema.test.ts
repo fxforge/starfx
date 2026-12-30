@@ -11,9 +11,58 @@ interface UserWithRoles extends User {
 
 const emptyUser = { id: "", name: "" };
 
+test("schema binds slice definitions to their map keys", () => {
+  const schema = createSchema({
+    count: slice.num(3),
+    label: slice.str("initial"),
+  });
+
+  expect(schema.count.name).toBe("count");
+  expect(schema.label.name).toBe("label");
+  expect(() => createSchema({ count: slice.num(0)("different") })).toThrow(
+    'Slice key "count" does not match its bound name "different".',
+  );
+});
+
+test("schema selectors read the local snapshot and slice writes stay unchanged", async () => {
+  const metadata = createSchema({
+    users: slice.table<User>({ initialState: { first: emptyUser } }),
+  });
+  const store = createStore({ schema: { default: createSchema(), metadata } });
+  const before = store.getState();
+  const user = { id: "first", name: "Updated" };
+
+  const result = await store.run(() =>
+    metadata.update(metadata.users.add({ first: user })),
+  );
+  expect(result.ok).toBe(true);
+  expect(
+    metadata.users.selectById(store.getState().metadata, { id: "first" }),
+  ).toEqual(user);
+  expect(metadata.users.selectById(before.metadata, { id: "first" })).toEqual(
+    emptyUser,
+  );
+});
+
+test("schema update accepts built-in slice writes", async () => {
+  const schema = createSchema({
+    users: slice.table<UserWithRoles>(),
+    count: slice.num(),
+  });
+  const store = createStore({ schema });
+  const result = await store.run(() =>
+    schema.update([
+      schema.users.add({ user: { ...emptyUser, roles: [] } }),
+      schema.count.increment(),
+    ]),
+  );
+  expect(result.ok).toBe(true);
+});
+
 test("default schema", async () => {
-  const [schema, initialState] = createSchema();
-  const store = createStore({ initialState });
+  const schema = createSchema();
+  const store = createStore({ schema });
+
   expect(store.getState()).toEqual({
     cache: {},
     loaders: {},
@@ -27,27 +76,26 @@ test("default schema", async () => {
   expect(schema.cache.selectTable(store.getState())).toEqual({
     "1": true,
   });
-  expect(
-    schema.loaders.selectById(store.getState(), { id: "1" }).status,
+  expect(schema.loaders.selectById(store.getState(), { id: "1" }).status).toBe(
     "loading",
   );
 });
 
 test("general types and functionality", async () => {
   expect.assertions(8);
-  const [db, initialState] = createSchema({
+  const db = createSchema({
     users: slice.table<User>({
       initialState: { "1": { id: "1", name: "wow" } },
       empty: emptyUser,
-    }),
-    token: slice.str(),
-    counter: slice.num(),
-    dev: slice.any<boolean>(false),
-    currentUser: slice.obj<User>(emptyUser),
-    cache: slice.table({ empty: {} }),
-    loaders: slice.loaders(),
+    })("users"),
+    token: slice.str()("token"),
+    counter: slice.num()("counter"),
+    dev: slice.any<boolean>(false)("dev"),
+    currentUser: slice.obj<User>(emptyUser)("currentUser"),
+    cache: slice.table({ empty: {} })("cache"),
+    loaders: slice.loaders()("loaders"),
   });
-  const store = createStore({ initialState });
+  const store = createStore({ schema: db });
 
   expect(store.getState()).toEqual({
     users: { "1": { id: "1", name: "wow" } },
@@ -93,12 +141,14 @@ test("general types and functionality", async () => {
 
 test("can work with a nested object", async () => {
   expect.assertions(3);
-  const [db, initialState] = createSchema({
-    currentUser: slice.obj<UserWithRoles>({ id: "", name: "", roles: [] }),
-    cache: slice.table({ empty: {} }),
-    loaders: slice.loaders(),
+  const db = createSchema({
+    currentUser: slice.obj<UserWithRoles>({ id: "", name: "", roles: [] })(
+      "currentUser",
+    ),
+    cache: slice.table({ empty: {} })("cache"),
+    loaders: slice.loaders()("loaders"),
   });
-  const store = createStore({ initialState });
+  const store = createStore({ schema: db });
   await store.run(function* () {
     yield* db.update(db.currentUser.update({ key: "name", value: "vvv" }));
     const curUser = yield* select(db.currentUser.select);

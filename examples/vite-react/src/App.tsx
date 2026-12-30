@@ -1,12 +1,6 @@
-import {
-  type TypedUseSelectorHook,
-  useDispatch,
-  useSelector as useSel,
-} from "starfx/react";
+import { useDispatch } from "starfx/react";
 import "./App.css";
-import { type AppState, fetchUsers, schema } from "./api.ts";
-
-const useSelector: TypedUseSelectorHook<AppState> = useSel;
+import { fetchUsers, schema, useSelector } from "./api.ts";
 
 function App({ id }: { id: string }) {
   const dispatch = useDispatch();

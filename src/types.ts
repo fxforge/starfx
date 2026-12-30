@@ -5,17 +5,7 @@ import type { Operation } from "effection";
  *
  * @remarks
  * Call `yield* next()` to pass control to the next middleware. Code after
- * the yield point executes after all downstream middleware have completed.
- * Not calling `next()` exits the middleware stack early.
- *
- * @example
- * ```ts
- * function* myMiddleware(ctx, next) {
- *   console.log('before');
- *   yield* next();  // Call next middleware
- *   console.log('after');
- * }
- * ```
+ * the yield point executes after downstream middleware completes.
  */
 export type Next = () => Operation<void>;
 
@@ -30,13 +20,11 @@ export type IdProp = string | number;
 export type LoadingStatus = "loading" | "success" | "error" | "idle";
 
 /**
- * Minimal state tracked for each loader instance (internal representation).
+ * Minimal state tracked for each loader instance.
  *
  * @remarks
- * This is the raw state stored in the loaders slice. For consumer-facing
+ * This is the raw state stored in the loaders slice. For a consumer-facing
  * state with convenience booleans, see {@link LoaderState}.
- *
- * @typeParam M - Shape of the `meta` object for custom metadata.
  */
 export interface LoaderItemState<
   M extends Record<string, unknown> = Record<IdProp, unknown>,
@@ -82,13 +70,16 @@ export interface LoaderState<M extends AnyState = AnyState>
   isInitialLoading: boolean;
 }
 
-export type LoaderPayload<M extends AnyState> = Pick<LoaderItemState<M>, "id"> &
+export type LoaderPayload<M extends AnyState = AnyState> = Pick<
+  LoaderItemState<M>,
+  "id"
+> &
   Partial<Pick<LoaderItemState<M>, "message" | "meta">>;
 
 export type AnyState = Record<string, any>;
 
-export interface Payload<P = any> {
-  payload: P;
+export interface Payload<PayloadContent> {
+  payload: PayloadContent;
 }
 
 /**
@@ -104,6 +95,7 @@ export interface Payload<P = any> {
 export interface Action {
   /** Action type string */
   type: string;
+  // biome-ignore lint/suspicious/noExplicitAny: allow anything from the user
   [extraProps: string]: any;
 }
 
@@ -115,7 +107,11 @@ export type ActionFn = () => { toString: () => string };
 /**
  * An action creator that accepts a payload.
  */
-export type ActionFnWithPayload<P = any> = (p: P) => { toString: () => string };
+export type ActionFnWithPayload<PayloadContent = unknown> = (
+  p: PayloadContent,
+) => {
+  toString: () => string;
+};
 
 // https://github.com/redux-utilities/flux-standard-action
 /**
@@ -133,15 +129,16 @@ export type ActionFnWithPayload<P = any> = (p: P) => { toString: () => string };
  * @see {@link https://github.com/redux-utilities/flux-standard-action | FSA Spec}
  */
 export interface AnyAction extends Action {
+  // biome-ignore lint/suspicious/noExplicitAny: : allow anything from the user, but also define type with generic payload
   payload?: any;
-  meta?: any;
+  // biome-ignore lint/suspicious/noExplicitAny: : allow anything from the user
+  meta?: Record<string, any>;
   error?: boolean;
-  [extraProps: string]: any;
 }
 
 /**
  * AnyAction with an explicitly typed `payload`.
  */
-export interface ActionWithPayload<P> extends AnyAction {
-  payload: P;
+export interface ActionWithPayload<PayloadContent> extends AnyAction {
+  payload: PayloadContent;
 }

@@ -19,23 +19,22 @@ Loader success is determined by `Response.ok` or if `fetch` throws an error.
 You can also use loaders manually:
 
 ```ts
-import { put } from "starfx";
 // imaginary schema
 import { schema } from "./schema";
 
 function* fn() {
-  yield* put(schema.loaders.start({ id: "my-id" }));
-  yield* put(schema.loaders.success({ id: "my-id" }));
-  yield* put(schema.loaders.error({ id: "my-id", message: "boom!" }));
+  yield* schema.update(schema.loaders.start({ id: "my-id" }));
+  yield* schema.update(schema.loaders.success({ id: "my-id" }));
+  yield* schema.update(schema.loaders.error({ id: "my-id", message: "boom!" }));
 }
 ```
 
 For thunks you can use `mdw.loader()` which will track the status of a thunk.
 
 ```ts
-import { createThunks, mdw } from "starfx";
+import { createStore, createThunks, mdw } from "starfx";
 // imaginary schema
-import { initialState, schema } from "./schema";
+import { schema } from "./schema";
 
 const thunks = createThunks();
 thunks.use(mdw.loader(schema));
@@ -45,7 +44,7 @@ const go = thunks.create("go", function* (ctx, next) {
   throw new Error("boom!");
 });
 
-const store = createStore({ initialState });
+const store = createStore({ schema, tasks: [thunks.register] });
 store.dispatch(go());
 schema.loaders.selectById(store.getState(), { id: `${go}` });
 // status = "error"; message = "boom!"

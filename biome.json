@@ -17,8 +17,8 @@
     "rules": {
       "preset": "recommended",
       "suspicious": {
-        "noExplicitAny": "off",
-        "noImplicitAnyLet": "off",
+        "noExplicitAny": "warn",
+        "noImplicitAnyLet": "warn",
         "noConfusingVoidType": "off"
       },
       "correctness": {
@@ -32,6 +32,14 @@
   },
   "javascript": { "formatter": { "quoteStyle": "double" } },
   "overrides": [
+    {
+      "includes": ["src/store/**"],
+      "linter": {
+        "rules": {
+          "nursery": { "noUnsafeTypeAssertion": "error" }
+        }
+      }
+    },
     {
       "includes": ["src/**"],
       "linter": { "rules": { "correctness": { "useHookAtTopLevel": "off" } } }

@@ -21,8 +21,7 @@ Features:
 import { createApi, createSchema, createStore, mdw, timer } from "starfx";
 import { Provider, useCache } from "starfx/react";
 
-const [schema, initialState] = createSchema();
-const store = createStore({ initialState });
+const schema = createSchema();
 
 const api = createApi();
 // mdw = middleware
@@ -36,7 +35,7 @@ const fetchRepo = api.get(
   api.cache()
 );
 
-store.run(api.register);
+const store = createStore({ schema, tasks: [api.register] });
 
 function App() {
   return (
@@ -78,7 +77,3 @@ pnpm verify
 `starfx` for the example tests, but skips lint and demo builds. Use
 `pnpm test:run` to run the library suite. `pnpm verify` runs the same checks as
 CI in one local command.
-
-The build checks that `src/query/api-types.ts` matches the generated version without
-rewriting it. Run `pnpm template` to regenerate and format the file after
-changing `api-type-template.mts`, then commit both files.

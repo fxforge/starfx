@@ -1,14 +1,25 @@
-import type { AnyState } from "../../types.js";
-import type { BaseSchema } from "../types.js";
+import type { Draft } from "immer";
+import type { BaseSchema, SliceDefinition, SliceState } from "../types.js";
 
-export interface NumOutput<S extends AnyState> extends BaseSchema<number> {
+type NumRootState = SliceState<number>;
+
+export interface NumActions {
+  set: (v: number) => (s: Draft<NumRootState>) => void;
+  reset: () => (s: Draft<NumRootState>) => void;
+  increment: (by?: number) => (s: Draft<NumRootState>) => void;
+  decrement: (by?: number) => (s: Draft<NumRootState>) => void;
+}
+
+export interface NumSelectors<Key extends string = string> {
+  select: (s: Record<Key, number>) => number;
+}
+
+export interface NumOutput<Key extends string = string>
+  extends BaseSchema<number, Key>,
+    NumActions,
+    NumSelectors<Key> {
   schema: "num";
   initialState: number;
-  set: (v: number) => (s: S) => void;
-  increment: (by?: number) => (s: S) => void;
-  decrement: (by?: number) => (s: S) => void;
-  reset: () => (s: S) => void;
-  select: (s: S) => number;
 }
 
 /**
@@ -18,37 +29,38 @@ export interface NumOutput<S extends AnyState> extends BaseSchema<number> {
  * @param initialState - Optional initial value (default: 0).
  * @returns A `NumOutput` with numeric helpers and a selector.
  */
-export function createNum<S extends AnyState = AnyState>({
+export function createNum<Key extends string>({
   name,
   initialState = 0,
 }: {
-  name: keyof S;
+  name: Key;
   initialState?: number;
-}): NumOutput<S> {
-  return {
-    name: name as string,
-    schema: "num",
-    initialState,
+}): NumOutput<Key> {
+  const actions: NumActions = {
     set: (value) => (state) => {
-      (state as any)[name] = value;
+      state[name] = value;
     },
     increment:
       (by = 1) =>
       (state) => {
-        (state as any)[name] += by;
+        state[name] += by;
       },
     decrement:
       (by = 1) =>
       (state) => {
-        (state as any)[name] -= by;
+        state[name] -= by;
       },
     reset: () => (state) => {
-      (state as any)[name] = initialState;
-    },
-    select: (state) => {
-      return (state as any)[name];
+      state[name] = initialState;
     },
   };
+  return {
+    name,
+    schema: "num",
+    initialState,
+    ...actions,
+    select: (state) => state[name],
+  } satisfies NumOutput<Key>;
 }
 
 /**
@@ -57,5 +69,6 @@ export function createNum<S extends AnyState = AnyState>({
  * @param initialState - Optional initial value for the slice.
  */
 export function num(initialState?: number) {
-  return (name: string) => createNum<AnyState>({ name, initialState });
+  return (<Key extends string>(name: Key) =>
+    createNum({ name, initialState })) satisfies SliceDefinition;
 }

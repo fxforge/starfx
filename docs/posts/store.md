@@ -47,7 +47,7 @@ This gets us closer to treating our store like a traditional database while
 still being flexible for our needs on the FE.
 
 ```ts
-import { createSchema, createStore, select, slice } from "starfx";
+import { createApi, createSchema, createStore, mdw, select, slice } from "starfx";
 
 interface User {
   id: string;
@@ -55,12 +55,17 @@ interface User {
 }
 
 // app-wide database for ui, api data, or anything that needs reactivity
-const [schema, initialState] = createSchema({
+const schema = createSchema({
   cache: slice.table(),
   loaders: slice.loaders(),
   users: slice.table<User>(),
 });
-type WebState = typeof initialState;
+type WebState = typeof schema.initialState;
+
+const api = createApi();
+api.use(mdw.api({ schema }));
+api.use(api.routes());
+api.use(mdw.fetch({ baseUrl: "https://api.example.com" }));
 
 // just a normal endpoint
 const fetchUsers = api.get<never, User[]>(
@@ -85,7 +90,7 @@ const fetchUsers = api.get<never, User[]>(
     yield* schema.update(schema.users.add(users));
 
     // User[]
-    const users = yield* select(schema.users.selectTableAsList);
+    const allUsers = yield* select(schema.users.selectTableAsList);
     // User
     const user = yield* select(
       (state) => schema.users.selectById(state, { id: "1" }),
@@ -93,15 +98,126 @@ const fetchUsers = api.get<never, User[]>(
   },
 );
 
-const store = createStore(schema);
-store.run(api.register);
+const store = createStore({ schema, tasks: [api.register] });
 store.dispatch(fetchUsers());
 ```
 
+Use `tasks` to register APIs and other long-lived operations at startup.
+`store.run()` is useful when you need to run an operation directly in the
+store's scope, for example in a test.
+
+# Schema-owned storage
+
+Use `createSchema` for Immer or `createSchemaWithStorage(slices, open)` for storage
+that publishes its own immutable snapshots. Both constructors bind slice
+factories to the keys of the slice map. You can also pass already constructed
+slices whose names match their keys.
+
+## Reading from a registry
+
+Slice selectors take the local snapshot. React Redux and StarFX's `select`
+pass the root snapshot. Use `scopeSelectors` once at the registry boundary
+to compose a path with any local selector, including selectors with arguments.
+
+```ts
+const ui = createSchema({ counter: slice.num() });
+const plan = createSchema({ accounts: slice.table<Account>() });
+const store = createStore({ schema: { default: ui, plan } });
+
+type Root = ReturnType<typeof store.getState>;
+const fromPlan = scopeSelectors((state: Root) => state.plan);
+const selectAccount = fromPlan(plan.accounts.selectById);
+const selectAccounts = fromPlan(plan.accounts.selectTableAsList);
+
+const account = selectAccount(store.getState(), { id: "checking" });
+// In a component, useSelector(selectAccounts)
+// In a thunk, yield* select(selectAccount, { id: "checking" })
+```
+
+The same declaration can be used in a flat store or registered under another
+key in a different store. Selectors always read the snapshot they receive.
+React hooks don't inspect the registry. In a registry, compose the selector
+with its state path in application code, as in the example above.
+
+## Opening native storage
+
+`createSchemaWithStorage` is experimental and may change in a future release.
+
+The second argument to `createSchemaWithStorage` is a factory. It receives the
+initial state derived from the slices and the store's Effection scope. Return
+storage directly or yield an Effection operation that finishes restoring data
+before returning storage.
+
+```ts
+type Append = { text: string };
+type Notes = { notes: readonly string[] };
+
+function openNotes(initial: Notes): SchemaStorage<Notes, Append> {
+  let snapshot = initial;
+  let notify = () => {};
+  return {
+    getSnapshot: () => snapshot,
+    subscribe(listener) {
+      notify = listener;
+      return () => { notify = () => {}; };
+    },
+    *write(batch) {
+      const added = batch.map((command) => command.text);
+      snapshot = { notes: [...snapshot.notes, ...added] };
+      notify();
+    },
+  };
+}
+
+const slices = {
+  notes: (name) => ({
+    name,
+    schema: "notes",
+    initialState: [] as readonly string[],
+    select: (state: Notes) => state.notes,
+    append: (text: string): Append => ({ text }),
+  }),
+} satisfies SliceDefinitionMap;
+const schema = createSchemaWithStorage(slices, openNotes);
+
+const store = createStore({ schema });
+await store.run(() => schema.update([
+  schema.notes.append("first"),
+  schema.notes.append("second"),
+]));
+```
+
+StarFX opens storage once per store, subscribes to changes and publishes the
+first snapshot. Return the same snapshot reference until data changes. Call
+the listener after local writes and external changes. StarFX skips unchanged
+snapshots, keeps other registry entries stable and unsubscribes when the store
+scope closes. The [Yjs example](../../examples/yjs/src/store/schema.ts) shows
+how to handle peer updates and local transactions.
+
+`schema.update` accepts a single write or a readonly array and returns an
+operation that completes with `void`. Storage receives a batch in order. Its
+`write` method defines the write type, validation, ownership checks and
+transaction guarantees. Arrays represent batches, so wrap array payloads in
+a command object. Native storage handles its own durability. Immer middleware
+and patches apply to Immer updates.
+
+Native writes wait for their own storage to open. Before reading restored data
+in a thunk, use `yield* schema.ready()`. Restore directly into storage during opening. Calling the same schema's
+`update` inside `open` would wait on itself.
+
+## Custom registration
+
+For lower-level integrations, a schema can provide just `initialState` and
+`createSnapshotSlot<State>()` as its `snapshotSlot`. The store registers
+a slot in its own scope before running the optional `initialize` operation.
+Use `yield* expectSnapshotSlot(schema.snapshotSlot)` to access the slot.
+`replaceSnapshot(next)` makes the snapshot readable immediately and `notify()`
+can be batched separately. The slot's `ready` operation waits for initialization.
+Give each store its own scope.
+
 # How to update state
 
-There are **three** ways to update state, each with varying degrees of type
-safety:
+For Immer, use `schema.update`, `store.update`, or `updateStore`:
 
 ```ts
 import { updateStore } from "starfx";
@@ -112,20 +228,18 @@ function*() {
   // no types
   yield* updateStore([/* ... */]);
 }
-
-store.run(function*() {
-  // no types
-  yield* store.update([/* ... */]);
-});
 ```
 
 `schema.update` has the highest type safety because it knows your state shape.
-The other methods are more generic and the user will have to provide types to
-them manually.
+It rejects writes generated by another schema, even when both schemas have the
+same slice key. `updateStore` is more generic and the user will have to provide
+types to it manually. In a registry, `store.update` and `updateStore` target
+the default Immer namespace. Use the named schema's
+`update` for other namespaces.
 
 # Updater function
 
-`schema.update` expects one or many state updater functions. An updater function
+An Immer schema's `update` expects one or many state updater functions. An updater function
 receives the state as a function parameter. Any mutations to the `state`
 parameter will be applied to the app's state using
 [immer](https://github.com/immerjs/immer).

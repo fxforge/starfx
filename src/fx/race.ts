@@ -8,6 +8,8 @@ interface OpMap<T = unknown, TArgs extends unknown[] = []> {
 /**
  * Race multiple named operations and return the winner's result.
  *
+ * @deprecated Use `raceMap` from `@effectionx/fx` instead.
+ *
  * @remarks
  * Each operation in `opMap` starts concurrently. When one operation
  * completes first, all others are halted and the function resolves
@@ -55,8 +57,7 @@ export function raceMap<T>(opMap: OpMap): Operation<{
     ? ReturnType<OpMap[K]>
     : OpMap[K];
 }> {
-  // biome-ignore lint/correctness/noComponentHookFactories: Race is an Effection resource, not a React component.
-  return resource(function* Race(provide) {
+  return resource(function* raceMapResource(provide) {
     const keys = Object.keys(opMap);
     const taskMap: { [key: string]: Task<unknown> } = {};
     const resultMap: { [key: keyof OpMap]: ReturnType<OpMap[keyof OpMap]> } =

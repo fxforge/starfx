@@ -1,3 +1,4 @@
+import type { Draft, Immutable } from "immer";
 import { createSelector } from "reselect";
 import type {
   AnyState,
@@ -5,7 +6,7 @@ import type {
   LoaderPayload,
   LoaderState,
 } from "../../types.js";
-import type { BaseSchema } from "../types.js";
+import type { BaseSchema, SliceDefinition } from "../types.js";
 
 interface PropId {
   id: string;
@@ -48,6 +49,7 @@ export function defaultLoaderItem<M extends AnyState = AnyState>(
     message: "",
     lastRun: 0,
     lastSuccess: 0,
+    // biome-ignore lint/nursery/noUnsafeTypeAssertion: empty metadata is the generic default before overrides.
     meta: {} as M,
     ...li,
   };
@@ -62,7 +64,7 @@ export function defaultLoaderItem<M extends AnyState = AnyState>(
  * - `isLoading` - status === 'loading'
  * - `isSuccess` - status === 'success'
  * - `isError` - status === 'error'
- * - `isInitialLoading` - loading AND never succeeded (`lastSuccess === 0`)
+ * - `isInitialLoading` - idle or loading AND never succeeded (`lastSuccess === 0`)
  *
  * The `isInitialLoading` distinction is important: if data was successfully
  * loaded before, showing a loading spinner on re-fetch may not be necessary.
@@ -99,77 +101,75 @@ export function defaultLoader<M extends AnyState = AnyState>(
   };
 }
 
-interface LoaderSelectors<
-  M extends AnyState = AnyState,
-  S extends AnyState = AnyState,
-> {
+type LoaderTable<M extends AnyState> = Record<string, LoaderItemState<M>>;
+type LoaderStateView = Record<string, unknown>;
+type LoaderDraftState<M extends AnyState> = Record<
+  string,
+  Draft<LoaderTable<M>>
+>;
+
+export interface LoaderSelectors<M extends AnyState = AnyState> {
   findById: (
-    d: Record<string, LoaderItemState<M>>,
-    { id }: PropId,
-  ) => LoaderState<M>;
+    d: Immutable<LoaderTable<M>>,
+    p: PropId,
+  ) => LoaderState<Immutable<M>>;
   findByIds: (
-    d: Record<string, LoaderItemState<M>>,
-    { ids }: PropIds,
-  ) => LoaderState<M>[];
-  selectTable: (s: S) => Record<string, LoaderItemState<M>>;
-  selectTableAsList: (state: S) => LoaderItemState<M>[];
-  selectById: (s: S, p: PropId) => LoaderState<M>;
-  selectByIds: (s: S, p: PropIds) => LoaderState<M>[];
+    d: Immutable<LoaderTable<M>>,
+    p: PropIds,
+  ) => LoaderState<Immutable<M>>[];
+  selectTable: (s: LoaderStateView) => Immutable<LoaderTable<M>>;
+  selectTableAsList: (
+    state: LoaderStateView,
+  ) => Immutable<LoaderItemState<M>[]>;
+  selectById: (s: LoaderStateView, p: PropId) => LoaderState<Immutable<M>>;
+  selectByIds: (s: LoaderStateView, p: PropIds) => LoaderState<Immutable<M>>[];
 }
 
-function loaderSelectors<
-  M extends AnyState = AnyState,
-  S extends AnyState = AnyState,
->(
-  selectTable: (s: S) => Record<string, LoaderItemState<M>>,
-): LoaderSelectors<M, S> {
-  const empty = defaultLoader();
-  const tableAsList = (
-    data: Record<string, LoaderItemState<M>>,
-  ): LoaderItemState<M>[] => Object.values(data).filter(excludesFalse);
+function loaderSelectors<M extends AnyState>(
+  selectTable: LoaderSelectors<M>["selectTable"],
+): LoaderSelectors<M> {
+  const findById: LoaderSelectors<M>["findById"] = (data, { id }) =>
+    defaultLoader<Immutable<M>>(data[id]);
 
-  const findById = (data: Record<string, LoaderItemState<M>>, { id }: PropId) =>
-    defaultLoader<M>(data[id]) || empty;
-  const findByIds = (
-    data: Record<string, LoaderItemState<M>>,
-    { ids }: PropIds,
-  ): LoaderState<M>[] =>
-    ids.map((id) => defaultLoader<M>(data[id])).filter(excludesFalse);
-  const selectById = createSelector(
-    selectTable,
-    (_: S, p: PropId) => p.id,
-    (loaders, id): LoaderState<M> => findById(loaders, { id }),
-  );
+  const findByIds: LoaderSelectors<M>["findByIds"] = (data, { ids }) =>
+    ids
+      .map((id) => defaultLoader<Immutable<M>>(data[id]))
+      .filter(excludesFalse);
 
   return {
     findById,
     findByIds,
     selectTable,
-    selectTableAsList: createSelector(
-      selectTable,
-      (data): LoaderItemState<M>[] => tableAsList(data),
+    selectTableAsList: createSelector(selectTable, (data) =>
+      Object.values(data).filter(excludesFalse),
     ),
-    selectById,
+    selectById: createSelector(
+      [selectTable, (_, p: PropId) => p.id],
+      (data, id) => findById(data, { id }),
+    ),
     selectByIds: createSelector(
-      selectTable,
-      (_: S, p: PropIds) => p.ids,
-      (loaders, ids) => findByIds(loaders, { ids }),
+      [selectTable, (_, p: PropIds) => p.ids],
+      (data, ids) => findByIds(data, { ids }),
     ),
-  };
+  } satisfies LoaderSelectors<M>;
+}
+
+export interface LoaderActions<M extends AnyState = AnyState> {
+  start: (e: LoaderPayload<M>) => (s: LoaderDraftState<M>) => void;
+  success: (e: LoaderPayload<M>) => (s: LoaderDraftState<M>) => void;
+  error: (e: LoaderPayload<M>) => (s: LoaderDraftState<M>) => void;
+  reset: () => (s: LoaderDraftState<M>) => void;
+  resetByIds: (ids: string[]) => (s: LoaderDraftState<M>) => void;
 }
 
 export interface LoaderOutput<
-  M extends Record<string, unknown>,
-  S extends AnyState,
-> extends LoaderSelectors<M, S>,
-    BaseSchema<Record<string, LoaderItemState<M>>> {
+  M extends AnyState = AnyState,
+  Key extends string = string,
+> extends BaseSchema<LoaderTable<M>, Key>,
+    LoaderActions<M>,
+    LoaderSelectors<M> {
   schema: "loader";
-  initialState: Record<string, LoaderItemState<M>>;
-  start: (e: LoaderPayload<M>) => (s: S) => void;
-  success: (e: LoaderPayload<M>) => (s: S) => void;
-  error: (e: LoaderPayload<M>) => (s: S) => void;
-  reset: () => (s: S) => void;
-  resetByIds: (ids: string[]) => (s: S) => void;
+  initialState: LoaderTable<M>;
 }
 
 const ts = () => Date.now();
@@ -178,67 +178,80 @@ const ts = () => Date.now();
  * Create a loader slice for tracking async loader state keyed by id.
  *
  * @typeParam M - Metadata shape stored on loader entries.
- * @typeParam S - Root state shape.
+ * @typeParam Key - The state key for this slice.
  * @param param0.name - The slice name to attach to the state.
  * @param param0.initialState - Optional initial loader table.
  * @returns A `LoaderOutput` exposing selectors and mutation helpers.
  */
 export const createLoaders = <
   M extends AnyState = AnyState,
-  S extends AnyState = AnyState,
+  Key extends string = string,
 >({
   name,
   initialState = {},
 }: {
-  name: keyof S;
-  initialState?: Record<string, LoaderItemState<M>>;
-}): LoaderOutput<M, S> => {
-  const selectors = loaderSelectors<M, S>((s: S) => s[name]);
+  name: Key;
+  initialState?: LoaderTable<M>;
+}): LoaderOutput<M, Key> => {
+  const selectors = loaderSelectors<M>(
+    // biome-ignore lint/nursery/noUnsafeTypeAssertion: this generic slice key isn't represented in LoaderStateView.
+    (state) => state[name] as Immutable<LoaderTable<M>>,
+  );
 
-  return {
-    schema: "loader",
-    name: name as string,
-    initialState,
-    start: (e) => (s) => {
-      const table = selectors.selectTable(s);
-      const loader = table[e.id];
+  const actions: LoaderActions<M> = {
+    start: (e) => (state) => {
+      const table = state[name];
+      // biome-ignore lint/nursery/noUnsafeTypeAssertion: Immer's draft table exposes an unresolved indexed value.
+      const loader = table[e.id] as LoaderItemState<M> | undefined;
       table[e.id] = defaultLoaderItem({
         ...loader,
         ...e,
         status: "loading",
         lastRun: ts(),
-      });
+        // biome-ignore lint/nursery/noUnsafeTypeAssertion: Immer makes nested metadata readonly in this generic.
+      }) as Draft<LoaderTable<M>>[string];
     },
-    success: (e) => (s) => {
-      const table = selectors.selectTable(s);
-      const loader = table[e.id];
+    success: (e) => (state) => {
+      const table = state[name];
+      // biome-ignore lint/nursery/noUnsafeTypeAssertion: Immer's draft table exposes an unresolved indexed value.
+      const loader = table[e.id] as LoaderItemState<M> | undefined;
       table[e.id] = defaultLoaderItem({
         ...loader,
         ...e,
         status: "success",
         lastSuccess: ts(),
-      });
+        // biome-ignore lint/nursery/noUnsafeTypeAssertion: Immer makes nested metadata readonly in this generic.
+      }) as Draft<LoaderTable<M>>[string];
     },
-    error: (e) => (s) => {
-      const table = selectors.selectTable(s);
-      const loader = table[e.id];
+    error: (e) => (state) => {
+      const table = state[name];
+      // biome-ignore lint/nursery/noUnsafeTypeAssertion: Immer's draft table exposes an unresolved indexed value.
+      const loader = table[e.id] as LoaderItemState<M> | undefined;
       table[e.id] = defaultLoaderItem({
         ...loader,
         ...e,
         status: "error",
-      });
+        // biome-ignore lint/nursery/noUnsafeTypeAssertion: Immer makes nested metadata readonly in this generic.
+      }) as Draft<LoaderTable<M>>[string];
     },
-    reset: () => (s) => {
-      (s as any)[name] = initialState;
+    reset: () => (state) => {
+      // biome-ignore lint/nursery/noUnsafeTypeAssertion: Immer's generic draft mapping doesn't preserve this assignment.
+      state[name] = initialState as Draft<LoaderTable<M>>;
     },
-    resetByIds: (ids: string[]) => (s) => {
-      const table = selectors.selectTable(s);
+    resetByIds: (ids: string[]) => (state) => {
+      const table = state[name];
       ids.forEach((id) => {
         delete table[id];
       });
     },
-    ...selectors,
   };
+  return {
+    name,
+    schema: "loader",
+    initialState,
+    ...actions,
+    ...selectors,
+  } satisfies LoaderOutput<M, Key>;
 };
 
 /**
@@ -247,7 +260,8 @@ export const createLoaders = <
  * @param initialState - Optional initial loader table.
  */
 export function loaders<M extends AnyState = AnyState>(
-  initialState?: Record<string, LoaderItemState<M>>,
+  initialState?: LoaderTable<M>,
 ) {
-  return (name: string) => createLoaders<M>({ name, initialState });
+  return (<Key extends string>(name: Key) =>
+    createLoaders<M, Key>({ name, initialState })) satisfies SliceDefinition;
 }

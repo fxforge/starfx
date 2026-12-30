@@ -30,7 +30,7 @@ import type { ApiCtx, ApiRequest } from "./types.js";
  * @example Basic setup
  * ```ts
  * import { createApi, createStore, mdw } from 'starfx';
- * import { schema, initialState } from './schema';
+ * import { schema } from './schema';
  *
  * const api = createApi();
  * api.use(mdw.api({ schema }));
@@ -51,8 +51,7 @@ import type { ApiCtx, ApiRequest } from "./types.js";
  *   }
  * );
  *
- * const store = createStore({ initialState });
- * store.run(api.register);
+ * const store = createStore({ schema, tasks: [api.register] });
  *
  * store.dispatch(fetchUsers());
  * store.dispatch(createUser({ name: 'Alice' }));

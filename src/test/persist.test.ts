@@ -8,6 +8,7 @@ import {
   PERSIST_LOADER_ID,
   type PersistAdapter,
   persistStoreMdw,
+  type SliceFromSchema,
   slice,
 } from "../store/index.js";
 import { expect, test } from "../test.js";
@@ -15,13 +16,13 @@ import type { LoaderItemState } from "../types.js";
 
 test("can persist to storage adapters", async () => {
   expect.assertions(1);
-  const [schema, initialState] = createSchema({
-    token: slice.str(),
-    loaders: slice.loaders(),
-    cache: slice.table({ empty: {} }),
-  });
-  type State = typeof initialState;
   let ls = "{}";
+  const slices = {
+    token: slice.str()("token"),
+    loaders: slice.loaders()("loaders"),
+    cache: slice.table({ empty: {} })("cache"),
+  };
+  type State = SliceFromSchema<typeof slices>;
   const adapter: PersistAdapter<State> = {
     getItem: function* (_: string) {
       return Ok(JSON.parse(ls));
@@ -36,10 +37,8 @@ test("can persist to storage adapters", async () => {
   };
   const persistor = createPersistor<State>({ adapter, allowlist: ["token"] });
   const mdw = persistStoreMdw(persistor);
-  const store = createStore({
-    initialState,
-    middleware: [mdw],
-  });
+  const schema = createSchema(slices, { middleware: [mdw] });
+  const store = createStore({ schema });
 
   await store.run(function* (): Operation<void> {
     yield* persistor.rehydrate();
@@ -63,13 +62,13 @@ test("can persist to storage adapters", async () => {
 
 test("rehydrates state", async () => {
   expect.assertions(1);
-  const [schema, initialState] = createSchema({
-    token: slice.str(),
-    loaders: slice.loaders(),
-    cache: slice.table({ empty: {} }),
-  });
-  type State = typeof initialState;
   let ls = JSON.stringify({ token: "123" });
+  const slices = {
+    token: slice.str()("token"),
+    loaders: slice.loaders()("loaders"),
+    cache: slice.table({ empty: {} })("cache"),
+  };
+  type State = SliceFromSchema<typeof slices>;
   const adapter: PersistAdapter<State> = {
     getItem: function* (_: string) {
       return Ok(JSON.parse(ls));
@@ -84,10 +83,8 @@ test("rehydrates state", async () => {
   };
   const persistor = createPersistor<State>({ adapter, allowlist: ["token"] });
   const mdw = persistStoreMdw(persistor);
-  const store = createStore({
-    initialState,
-    middleware: [mdw],
-  });
+  const schema = createSchema(slices, { middleware: [mdw] });
+  const store = createStore({ schema });
 
   await store.run(function* (): Operation<void> {
     yield* persistor.rehydrate();
@@ -99,13 +96,14 @@ test("rehydrates state", async () => {
 
 test("persists inbound state using transform 'in' function", async () => {
   expect.assertions(1);
-  const [schema, initialState] = createSchema({
-    token: slice.str(),
-    loaders: slice.loaders(),
-    cache: slice.table({ empty: {} }),
-  });
-  type State = typeof initialState;
   let ls = "{}";
+
+  const slices = {
+    token: slice.str()("token"),
+    loaders: slice.loaders()("loaders"),
+    cache: slice.table({ empty: {} })("cache"),
+  };
+  type State = SliceFromSchema<typeof slices>;
 
   const adapter: PersistAdapter<State> = {
     getItem: function* (_: string) {
@@ -134,10 +132,8 @@ test("persists inbound state using transform 'in' function", async () => {
   });
 
   const mdw = persistStoreMdw(persistor);
-  const store = createStore({
-    initialState,
-    middleware: [mdw],
-  });
+  const schema = createSchema(slices, { middleware: [mdw] });
+  const store = createStore({ schema });
 
   await store.run(function* (): Operation<void> {
     yield* persistor.rehydrate();
@@ -161,13 +157,14 @@ test("persists inbound state using transform 'in' function", async () => {
 
 test("persists inbound state using tranform in (2)", async () => {
   expect.assertions(1);
-  const [schema, initialState] = createSchema({
-    token: slice.str(),
-    loaders: slice.loaders(),
-    cache: slice.table({ empty: {} }),
-  });
-  type State = typeof initialState;
   let ls = "{}";
+
+  const slices = {
+    token: slice.str()("token"),
+    loaders: slice.loaders()("loaders"),
+    cache: slice.table({ empty: {} })("cache"),
+  };
+  type State = SliceFromSchema<typeof slices>;
 
   const adapter: PersistAdapter<State> = {
     getItem: function* (_: string) {
@@ -199,10 +196,8 @@ test("persists inbound state using tranform in (2)", async () => {
   });
 
   const mdw = persistStoreMdw(persistor);
-  const store = createStore({
-    initialState,
-    middleware: [mdw],
-  });
+  const schema = createSchema(slices, { middleware: [mdw] });
+  const store = createStore({ schema });
 
   await store.run(function* (): Operation<void> {
     yield* persistor.rehydrate();
@@ -225,13 +220,14 @@ test("persists inbound state using tranform in (2)", async () => {
 
 test("persists a filtered nested part of a slice", async () => {
   expect.assertions(5);
-  const [schema, initialState] = createSchema({
-    token: slice.str(),
-    loaders: slice.loaders(),
-    cache: slice.table({ empty: {} }),
-  });
-  type State = typeof initialState;
   let ls = "{}";
+
+  const slices = {
+    token: slice.str()("token"),
+    loaders: slice.loaders()("loaders"),
+    cache: slice.table({ empty: {} })("cache"),
+  };
+  type State = SliceFromSchema<typeof slices>;
 
   const adapter: PersistAdapter<State> = {
     getItem: function* (_: string) {
@@ -251,10 +247,10 @@ test("persists a filtered nested part of a slice", async () => {
 
     if (state.loaders) {
       const maxLastRun: Record<string, number> = {};
-      const entryWithMaxLastRun: Record<string, LoaderItemState<any>> = {};
+      const entryWithMaxLastRun: Record<string, LoaderItemState> = {};
 
       for (const entryKey in state.loaders) {
-        const entry = state.loaders[entryKey] as LoaderItemState<any>;
+        const entry = state.loaders[entryKey] as LoaderItemState;
         const sliceName = entryKey.split("[")[0].trim();
         if (sliceName.includes("A") || sliceName.includes("C")) {
           if (!maxLastRun[sliceName] || entry.lastRun > maxLastRun[sliceName]) {
@@ -277,10 +273,8 @@ test("persists a filtered nested part of a slice", async () => {
   });
 
   const mdw = persistStoreMdw(persistor);
-  const store = createStore({
-    initialState,
-    middleware: [mdw],
-  });
+  const schema = createSchema(slices, { middleware: [mdw] });
+  const store = createStore({ schema });
 
   await store.run(function* (): Operation<void> {
     yield* persistor.rehydrate();
@@ -326,13 +320,13 @@ test("persists a filtered nested part of a slice", async () => {
 
 test("handles the empty state correctly", async () => {
   expect.assertions(1);
-  const [_schema, initialState] = createSchema({
-    token: slice.str(),
-    loaders: slice.loaders(),
-    cache: slice.table({ empty: {} }),
-  });
+  const slices = {
+    token: slice.str()("token"),
+    loaders: slice.loaders()("loaders"),
+    cache: slice.table({ empty: {} })("cache"),
+  };
 
-  type State = typeof initialState;
+  type State = SliceFromSchema<typeof slices>;
   let ls = "{}";
 
   const adapter: PersistAdapter<State> = {
@@ -357,10 +351,8 @@ test("handles the empty state correctly", async () => {
   });
 
   const mdw = persistStoreMdw(persistor);
-  const store = createStore({
-    initialState,
-    middleware: [mdw],
-  });
+  const schema = createSchema(slices, { middleware: [mdw] });
+  const store = createStore({ schema });
 
   await store.run(function* (): Operation<void> {
     yield* persistor.rehydrate();
@@ -371,13 +363,13 @@ test("handles the empty state correctly", async () => {
 
 test("in absence of the inbound transformer, persists as it is", async () => {
   expect.assertions(1);
-  const [schema, initialState] = createSchema({
-    token: slice.str(),
-    loaders: slice.loaders(),
-    cache: slice.table({ empty: {} }),
-  });
-  type State = typeof initialState;
   let ls = "{}";
+  const slices = {
+    token: slice.str()("token"),
+    loaders: slice.loaders()("loaders"),
+    cache: slice.table({ empty: {} })("cache"),
+  };
+  type State = SliceFromSchema<typeof slices>;
   const adapter: PersistAdapter<State> = {
     getItem: function* (_: string) {
       return Ok(JSON.parse(ls));
@@ -397,10 +389,8 @@ test("in absence of the inbound transformer, persists as it is", async () => {
   });
 
   const mdw = persistStoreMdw(persistor);
-  const store = createStore({
-    initialState,
-    middleware: [mdw],
-  });
+  const schema = createSchema(slices, { middleware: [mdw] });
+  const store = createStore({ schema });
 
   await store.run(function* (): Operation<void> {
     yield* persistor.rehydrate();
@@ -424,12 +414,12 @@ test("in absence of the inbound transformer, persists as it is", async () => {
 
 test("handles errors gracefully, defaluts to identity function", async () => {
   expect.assertions(1);
-  const [schema, initialState] = createSchema({
-    token: slice.str(),
-    loaders: slice.loaders(),
-    cache: slice.table({ empty: {} }),
-  });
-  type State = typeof initialState;
+  const slices = {
+    token: slice.str()("token"),
+    loaders: slice.loaders()("loaders"),
+    cache: slice.table({ empty: {} })("cache"),
+  };
+  type State = SliceFromSchema<typeof slices>;
   let ls = "{}";
   const adapter: PersistAdapter<State> = {
     getItem: function* (_: string) {
@@ -453,10 +443,8 @@ test("handles errors gracefully, defaluts to identity function", async () => {
     transform,
   });
   const mdw = persistStoreMdw(persistor);
-  const store = createStore({
-    initialState,
-    middleware: [mdw],
-  });
+  const schema = createSchema(slices, { middleware: [mdw] });
+  const store = createStore({ schema });
 
   const err = console.error;
   console.error = () => {};
@@ -471,14 +459,14 @@ test("handles errors gracefully, defaluts to identity function", async () => {
 
 test("allowdList is filtered out after the inbound  transformer is applied", async () => {
   expect.assertions(1);
-  const [schema, initialState] = createSchema({
-    token: slice.str(),
-    counter: slice.num(0),
-    loaders: slice.loaders(),
-    cache: slice.table({ empty: {} }),
-  });
-  type State = typeof initialState;
   let ls = "{}";
+  const slices = {
+    token: slice.str()("token"),
+    counter: slice.num(0)("counter"),
+    loaders: slice.loaders()("loaders"),
+    cache: slice.table({ empty: {} })("cache"),
+  };
+  type State = SliceFromSchema<typeof slices>;
   const adapter: PersistAdapter<State> = {
     getItem: function* (_: string) {
       return Ok(JSON.parse(ls));
@@ -505,10 +493,8 @@ test("allowdList is filtered out after the inbound  transformer is applied", asy
   });
 
   const mdw = persistStoreMdw(persistor);
-  const store = createStore({
-    initialState,
-    middleware: [mdw],
-  });
+  const schema = createSchema(slices, { middleware: [mdw] });
+  const store = createStore({ schema });
 
   await store.run(function* (): Operation<void> {
     yield* persistor.rehydrate();
@@ -522,13 +508,13 @@ test("allowdList is filtered out after the inbound  transformer is applied", asy
 
 test("the inbound transformer can be redifined during runtime", async () => {
   expect.assertions(2);
-  const [schema, initialState] = createSchema({
-    token: slice.str(),
-    loaders: slice.loaders(),
-    cache: slice.table({ empty: {} }),
-  });
-  type State = typeof initialState;
   let ls = "{}";
+  const slices = {
+    token: slice.str()("token"),
+    loaders: slice.loaders()("loaders"),
+    cache: slice.table({ empty: {} })("cache"),
+  };
+  type State = SliceFromSchema<typeof slices>;
   const adapter: PersistAdapter<State> = {
     getItem: function* (_: string) {
       return Ok(JSON.parse(ls));
@@ -555,10 +541,8 @@ test("the inbound transformer can be redifined during runtime", async () => {
   });
 
   const mdw = persistStoreMdw(persistor);
-  const store = createStore({
-    initialState,
-    middleware: [mdw],
-  });
+  const schema = createSchema(slices, { middleware: [mdw] });
+  const store = createStore({ schema });
 
   await store.run(function* (): Operation<void> {
     yield* persistor.rehydrate();
@@ -582,13 +566,13 @@ test("the inbound transformer can be redifined during runtime", async () => {
 
 test("persists state using transform 'out' function", async () => {
   expect.assertions(1);
-  const [schema, initialState] = createSchema({
-    token: slice.str(),
-    counter: slice.num(0),
-    loaders: slice.loaders(),
-    cache: slice.table({ empty: {} }),
-  });
-  type State = typeof initialState;
+  const slices = {
+    token: slice.str()("token"),
+    counter: slice.num(0)("counter"),
+    loaders: slice.loaders()("loaders"),
+    cache: slice.table({ empty: {} })("cache"),
+  };
+  type State = SliceFromSchema<typeof slices>;
   let ls = '{"token": "01234"}';
 
   const adapter: PersistAdapter<State> = {
@@ -617,10 +601,8 @@ test("persists state using transform 'out' function", async () => {
   });
 
   const mdw = persistStoreMdw(persistor);
-  const store = createStore({
-    initialState,
-    middleware: [mdw],
-  });
+  const schema = createSchema(slices, { middleware: [mdw] });
+  const store = createStore({ schema });
 
   await store.run(function* (): Operation<void> {
     yield* persistor.rehydrate();
@@ -632,14 +614,15 @@ test("persists state using transform 'out' function", async () => {
 
 test("persists outbound state using tranform setOutTransformer", async () => {
   expect.assertions(1);
-  const [schema, initialState] = createSchema({
-    token: slice.str(),
-    counter: slice.num(0),
-    loaders: slice.loaders(),
-    cache: slice.table({ empty: {} }),
-  });
-  type State = typeof initialState;
   let ls = '{"token": "43210"}';
+
+  const slices = {
+    token: slice.str()("token"),
+    counter: slice.num(0)("counter"),
+    loaders: slice.loaders()("loaders"),
+    cache: slice.table({ empty: {} })("cache"),
+  };
+  type State = SliceFromSchema<typeof slices>;
 
   const adapter: PersistAdapter<State> = {
     getItem: function* (_: string) {
@@ -673,10 +656,8 @@ test("persists outbound state using tranform setOutTransformer", async () => {
   });
 
   const mdw = persistStoreMdw(persistor);
-  const store = createStore({
-    initialState,
-    middleware: [mdw],
-  });
+  const schema = createSchema(slices, { middleware: [mdw] });
+  const store = createStore({ schema });
 
   await store.run(function* (): Operation<void> {
     yield* persistor.rehydrate();
@@ -688,12 +669,12 @@ test("persists outbound state using tranform setOutTransformer", async () => {
 
 test("persists outbound a filtered nested part of a slice", async () => {
   expect.assertions(1);
-  const [schema, initialState] = createSchema({
-    token: slice.str(),
-    loaders: slice.loaders(),
-    cache: slice.table({ empty: {} }),
-  });
-  type State = typeof initialState;
+  const slices = {
+    token: slice.str()("token"),
+    loaders: slice.loaders()("loaders"),
+    cache: slice.table({ empty: {} })("cache"),
+  };
+  type State = SliceFromSchema<typeof slices>;
   let ls =
     '{"loaders":{"A":{"id":"A [POST]|5678","status":"loading","message":"loading A-second","lastRun":1725048721168,"lastSuccess":0,"meta":{"flag":"01234_FLAG_PERSISTED"}}}}';
 
@@ -730,10 +711,8 @@ test("persists outbound a filtered nested part of a slice", async () => {
   });
 
   const mdw = persistStoreMdw(persistor);
-  const store = createStore({
-    initialState,
-    middleware: [mdw],
-  });
+  const schema = createSchema(slices, { middleware: [mdw] });
+  const store = createStore({ schema });
 
   await store.run(function* (): Operation<void> {
     yield* persistor.rehydrate();
@@ -744,14 +723,15 @@ test("persists outbound a filtered nested part of a slice", async () => {
 
 test("the outbound transformer can be reset during runtime", async () => {
   expect.assertions(3);
-  const [schema, initialState] = createSchema({
-    token: slice.str(),
-    counter: slice.num(0),
-    loaders: slice.loaders(),
-    cache: slice.table({ empty: {} }),
-  });
-  type State = typeof initialState;
   let ls = '{"token": "_1234"}';
+
+  const slices = {
+    token: slice.str()("token"),
+    counter: slice.num(0)("counter"),
+    loaders: slice.loaders()("loaders"),
+    cache: slice.table({ empty: {} })("cache"),
+  };
+  type State = SliceFromSchema<typeof slices>;
 
   const adapter: PersistAdapter<State> = {
     getItem: function* (_: string) {
@@ -785,10 +765,8 @@ test("the outbound transformer can be reset during runtime", async () => {
   });
 
   const mdw = persistStoreMdw(persistor);
-  const store = createStore({
-    initialState,
-    middleware: [mdw],
-  });
+  const schema = createSchema(slices, { middleware: [mdw] });
+  const store = createStore({ schema });
 
   await store.run(function* (): Operation<void> {
     yield* persistor.rehydrate();

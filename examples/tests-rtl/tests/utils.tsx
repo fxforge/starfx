@@ -2,16 +2,11 @@ import { type RenderOptions, render } from "@testing-library/react";
 import type React from "react";
 import type { ReactElement } from "react";
 import { Provider } from "starfx/react";
-import { schema } from "../src/api";
 import { setupStore } from "../src/store";
 
 const AllTheProviders = ({ children }: { children: React.ReactNode }) => {
   const store = setupStore({});
-  return (
-    <Provider schema={schema} store={store}>
-      {children}
-    </Provider>
-  );
+  return <Provider store={store}>{children}</Provider>;
 };
 
 const customRender = (

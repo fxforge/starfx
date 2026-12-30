@@ -109,7 +109,7 @@ export function* headers<CurCtx extends FetchCtx = FetchCtx>(
   }
 
   const cur = ctx.req();
-  if (!(cur as any).headers["Content-Type"]) {
+  if (!new Headers(cur.headers).has("Content-Type")) {
     ctx.request = ctx.req({
       headers: { "Content-Type": "application/json" },
     });
@@ -304,7 +304,7 @@ export function* request<CurCtx extends FetchCtx = FetchCtx>(
   if (result.ok) {
     ctx.response = result.value;
   } else {
-    throw result.error;
+    throw result.cause ?? new Error("Fetch request failed");
   }
   yield* next();
 }

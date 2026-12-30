@@ -8,10 +8,14 @@ import {
 import { getIdFromAction } from "./action.js";
 import type { ThunkAction } from "./query/index.js";
 import {
-  type FxSchema,
   type FxStore,
+  type ImmerSchema,
   PERSIST_LOADER_ID,
 } from "./store/index.js";
+import type { Schema } from "./store/schema/binding.js";
+import type { LoaderOutput } from "./store/slice/loaders.js";
+import type { TableOutput } from "./store/slice/table.js";
+import type { SchemaMap, SliceFromSchema } from "./store/types.js";
 import type {
   ActionFn,
   ActionFnWithPayload,
@@ -30,7 +34,41 @@ const {
   createElement: h,
 } = React;
 
-export interface UseApiProps<P = any> extends LoaderState {
+type WithLoadersMap = SchemaMap & { loaders: LoaderOutput };
+type WithCacheMap = SchemaMap & {
+  cache: Pick<TableOutput, "schema" | "name" | "initialState" | "selectById">;
+};
+
+export type TypedHooks<O extends SchemaMap> = {
+  useSelector: <Selected>(
+    selector: (state: SliceFromSchema<O>) => Selected,
+    equalityFn?: (left: Selected, right: Selected) => boolean,
+  ) => Selected;
+  useStore: () => FxStore<SliceFromSchema<O>>;
+  useSchema: () => ImmerSchema<O>;
+  useSchemaWithLoaders: O extends WithLoadersMap ? () => ImmerSchema<O> : never;
+  useSchemaWithCache: O extends WithCacheMap ? () => ImmerSchema<O> : never;
+  useLoader: O extends WithLoadersMap
+    ? <A extends LoaderActionInput = LoaderActionInput>(
+        action: A,
+      ) => LoaderState
+    : never;
+  useApi: O extends WithLoadersMap
+    ? <A extends ApiActionInput>(action: A) => UseApiReturn<A>
+    : never;
+  useQuery: O extends WithLoadersMap
+    ? <P = unknown, A extends ThunkAction<P> = ThunkAction<P>>(
+        action: A,
+      ) => UseApiAction<A>
+    : never;
+  useCache: O extends WithCacheMap
+    ? <P = unknown, ApiSuccess = unknown>(
+        action: ThunkAction<P, ApiSuccess>,
+      ) => UseCacheResult<ApiSuccess, ThunkAction<P, ApiSuccess>>
+    : never;
+};
+
+export interface UseApiProps<P = unknown> extends LoaderState {
   trigger: (p: P) => void;
   action: ActionFnWithPayload<P>;
 }
@@ -48,12 +86,48 @@ export type UseApiResult<P, A extends ThunkAction = ThunkAction> =
   | UseApiSimpleProps
   | UseApiAction<A>;
 
-export interface UseCacheResult<D = any, A extends ThunkAction = ThunkAction>
+export interface UseCacheResult<D, A extends ThunkAction = ThunkAction>
   extends UseApiAction<A> {
   data: D | null;
 }
 
-const SchemaContext = createContext<FxSchema<any, any> | null>(null);
+type LoaderActionInput = ThunkAction | ActionFn | ActionFnWithPayload<never>;
+type ApiActionInput = ThunkAction | ActionFn | ActionFnWithPayload<never>;
+type UseApiReturn<A extends ApiActionInput> = A extends ActionFn
+  ? UseApiSimpleProps
+  : A extends ActionFnWithPayload<infer P>
+    ? UseApiProps<P>
+    : A extends ThunkAction
+      ? UseApiAction<A>
+      : never;
+
+const SchemaContext = createContext<unknown>(null);
+
+export function createTypedHooks<O extends SchemaMap>(
+  _schema: ImmerSchema<O>,
+): TypedHooks<O> {
+  return {
+    useSelector,
+    useStore: () => useStore<O>(),
+    useSchema: () => useSchema<O>(),
+    useSchemaWithLoaders: (() =>
+      useSchemaWithLoaders<
+        O & WithLoadersMap
+      >()) as TypedHooks<O>["useSchemaWithLoaders"],
+    useSchemaWithCache: (() =>
+      useSchemaWithCache<
+        O & WithCacheMap
+      >()) as TypedHooks<O>["useSchemaWithCache"],
+    useLoader: ((action) =>
+      useLoader<O & WithLoadersMap>(action)) as TypedHooks<O>["useLoader"],
+    useApi: ((action) =>
+      useApi<O & WithLoadersMap>(action)) as TypedHooks<O>["useApi"],
+    useQuery: ((action) =>
+      useQuery<O & WithLoadersMap>(action)) as TypedHooks<O>["useQuery"],
+    useCache: ((action) =>
+      useCache<O & WithCacheMap>(action)) as TypedHooks<O>["useCache"],
+  };
+}
 
 /**
  * React Provider to wire the `FxStore` and schema into React context.
@@ -68,7 +142,7 @@ const SchemaContext = createContext<FxSchema<any, any> | null>(null);
  *
  * @param props - Provider props.
  * @param props.store - The {@link FxStore} instance created by {@link createStore}.
- * @param props.schema - The schema created by {@link createSchema}.
+ * @param props.schema - Schema created by {@link createSchema}, optional; defaults to `store.schema`.
  * @param props.children - React children to render.
  *
  * @see {@link createStore} for creating the store.
@@ -88,27 +162,51 @@ const SchemaContext = createContext<FxSchema<any, any> | null>(null);
  * }
  * ```
  */
-export function Provider({
+export function Provider<S extends AnyState, T extends Schema>({
   store,
   schema,
   children,
 }: {
-  store: FxStore<any>;
-  schema: FxSchema<any, any>;
-  children: React.ReactNode;
-}) {
-  return h(ReduxProvider, {
-    store,
-    children: h(SchemaContext.Provider, { value: schema, children }) as any,
-  });
+  store: Pick<
+    FxStore<S>,
+    | "getState"
+    | "subscribe"
+    | "dispatch"
+    | "replaceReducer"
+    | typeof Symbol.observable
+  > & { schema: T };
+  schema?: NoInfer<T>;
+  children?: React.ReactNode;
+}): React.ReactElement {
+  const schemaValue = schema ?? store.schema;
+  const inner = h(SchemaContext.Provider, { value: schemaValue }, children);
+  return h(ReduxProvider, { store, children: inner });
 }
 
-export function useSchema<S extends AnyState>() {
-  return useContext(SchemaContext) as FxSchema<S>;
+export function useSchema<O extends SchemaMap = SchemaMap>(): ImmerSchema<O> {
+  const ctx = useContext(SchemaContext);
+  if (!ctx) throw new Error("No Schema available in context");
+  return ctx as ImmerSchema<O>;
 }
 
-export function useStore<S extends AnyState>() {
-  return useReduxStore() as FxStore<S>;
+export function useSchemaWithLoaders<
+  O extends WithLoadersMap = WithLoadersMap,
+>(): ImmerSchema<O> {
+  const ctx = useContext(SchemaContext);
+  if (!ctx) throw new Error("No Schema available in context");
+  return ctx as ImmerSchema<O>;
+}
+
+export function useSchemaWithCache<
+  O extends WithCacheMap = WithCacheMap,
+>(): ImmerSchema<O> {
+  const ctx = useContext(SchemaContext);
+  if (!ctx) throw new Error("No Schema available in context");
+  return ctx as ImmerSchema<O>;
+}
+
+export function useStore<O extends SchemaMap>() {
+  return useReduxStore() as FxStore<SliceFromSchema<O>>;
 }
 
 /**
@@ -116,7 +214,7 @@ export function useStore<S extends AnyState>() {
  *
  * @remarks
  * Loaders track the lifecycle of thunks and endpoints (idle, loading, success, error).
- * This hook subscribes to the loader state and triggers re-renders when it changes.
+ * This hook subscribes to loader state and triggers re-renders when it changes.
  *
  * The returned {@link LoaderState} includes convenience booleans:
  * - `isIdle` - Initial state, never run
@@ -153,12 +251,15 @@ export function useStore<S extends AnyState>() {
  * }
  * ```
  */
-export function useLoader<S extends AnyState>(
-  action: ThunkAction | ActionFnWithPayload,
-) {
-  const schema = useSchema();
+export function useLoader<
+  O extends WithLoadersMap = WithLoadersMap,
+  A extends LoaderActionInput = LoaderActionInput,
+>(action: A): LoaderState {
+  const schema = useSchemaWithLoaders<O>();
   const id = getIdFromAction(action);
-  return useSelector((s: S) => schema.loaders.selectById(s, { id }));
+  return useSelector((s: SliceFromSchema<O>) =>
+    schema.loaders.selectById(s, { id }),
+  );
 }
 
 /**
@@ -214,26 +315,20 @@ export function useLoader<S extends AnyState>(
  * }
  * ```
  */
-export function useApi<P = any, A extends ThunkAction = ThunkAction<P>>(
-  action: A,
-): UseApiAction<A>;
-export function useApi<P = any, A extends ThunkAction = ThunkAction<P>>(
-  action: ActionFnWithPayload<P>,
-): UseApiProps<P>;
-export function useApi<A extends ThunkAction = ThunkAction>(
-  action: ActionFn,
-): UseApiSimpleProps;
-export function useApi(action: any): any {
+export function useApi<
+  O extends WithLoadersMap = WithLoadersMap,
+  A extends ApiActionInput = ApiActionInput,
+>(action: A): UseApiReturn<A> {
   const dispatch = useDispatch();
-  const loader = useLoader(action);
-  const trigger = (p: any) => {
+  const loader = useLoader<O>(action);
+  const trigger = (p?: unknown) => {
     if (typeof action === "function") {
-      dispatch(action(p));
+      dispatch((action as ActionFnWithPayload<unknown>)(p));
     } else {
       dispatch(action);
     }
   };
-  return { ...loader, trigger, action };
+  return { ...loader, trigger, action } as UseApiReturn<A>;
 }
 
 /**
@@ -277,10 +372,11 @@ export function useApi(action: any): any {
  * }
  * ```
  */
-export function useQuery<P = any, A extends ThunkAction = ThunkAction<P>>(
-  action: A,
-): UseApiAction<A> {
-  const api = useApi(action);
+export function useQuery<
+  O extends WithLoadersMap = WithLoadersMap,
+  A extends ThunkAction = ThunkAction,
+>(action: A): UseApiAction<A> {
+  const api = useApi<O, A>(action) as UseApiAction<A>;
   useEffect(() => {
     api.trigger();
   }, [action.payload.key]);
@@ -343,14 +439,20 @@ export function useQuery<P = any, A extends ThunkAction = ThunkAction<P>>(
  * }
  * ```
  */
-export function useCache<P = any, ApiSuccess = any>(
+export function useCache<
+  O extends WithCacheMap = WithCacheMap,
+  P = unknown,
+  ApiSuccess = unknown,
+>(
   action: ThunkAction<P, ApiSuccess>,
-): UseCacheResult<typeof action.payload._result, ThunkAction<P, ApiSuccess>> {
-  const schema = useSchema();
+): UseCacheResult<ApiSuccess, ThunkAction<P, ApiSuccess>> {
+  const schema = useSchemaWithCache<O>();
   const id = action.payload.key;
-  const data: any = useSelector((s: any) => schema.cache.selectById(s, { id }));
+  const data = useSelector((s: SliceFromSchema<O>) =>
+    schema.cache.selectById(s, { id }),
+  );
   const query = useQuery(action);
-  return { ...query, data: data || null };
+  return { ...query, data: (data as ApiSuccess | undefined) ?? null };
 }
 
 /**
@@ -401,7 +503,7 @@ export function useCache<P = any, ApiSuccess = any>(
  */
 export function useLoaderSuccess(
   cur: Pick<LoaderState, "status">,
-  success: () => any,
+  success: () => void,
 ) {
   const prev = useRef(cur);
   useEffect(() => {
@@ -475,9 +577,11 @@ export function PersistGate({
   children,
   loading = h(Loading),
 }: PersistGateProps) {
-  const schema = useSchema();
-  const ldr = useSelector((s: any) =>
-    schema.loaders.selectById(s, { id: PERSIST_LOADER_ID }),
+  const schema = useSchemaWithLoaders();
+  const ldr = useSelector((s: SliceFromSchema<WithLoadersMap>) =>
+    schema.loaders.selectById(s, {
+      id: PERSIST_LOADER_ID,
+    }),
   );
 
   if (ldr.status === "error") {

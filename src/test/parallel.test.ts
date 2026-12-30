@@ -87,7 +87,7 @@ test("should return all the result in an array, preserving order", async () => {
 });
 
 test("should return empty array", async () => {
-  let actual;
+  let actual: Result<unknown>[] = [];
   await run(function* (): Operation<void> {
     const results = yield* parallel([]);
     actual = yield* results;

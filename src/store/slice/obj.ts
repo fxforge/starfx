@@ -1,14 +1,25 @@
+import type { Draft, Immutable } from "immer";
 import type { AnyState } from "../../types.js";
-import type { BaseSchema } from "../types.js";
+import type { BaseSchema, SliceDefinition, SliceState } from "../types.js";
 
-export interface ObjOutput<V extends AnyState, S extends AnyState>
-  extends BaseSchema<V> {
+export interface ObjActions<V extends AnyState> {
+  set: (v: V) => (s: Draft<SliceState<V>>) => void;
+  reset: () => (s: Draft<SliceState<V>>) => void;
+  update: (
+    prop: { [P in keyof V]-?: { key: P; value: V[P] } }[keyof V],
+  ) => (s: Draft<SliceState<V>>) => void;
+}
+
+export interface ObjSelectors<V extends AnyState, Key extends string = string> {
+  select: (s: Record<Key, Immutable<V>>) => Immutable<V>;
+}
+
+export interface ObjOutput<V extends AnyState, Key extends string = string>
+  extends BaseSchema<V, Key>,
+    ObjActions<V>,
+    ObjSelectors<V, Key> {
   schema: "obj";
   initialState: V;
-  set: (v: V) => (s: S) => void;
-  reset: () => (s: S) => void;
-  update: <P extends keyof V>(prop: { key: P; value: V[P] }) => (s: S) => void;
-  select: (s: S) => V;
 }
 
 /**
@@ -18,32 +29,35 @@ export interface ObjOutput<V extends AnyState, S extends AnyState>
  * @param initialState - The initial object used for this slice.
  * @returns An `ObjOutput` providing setters, partial updates, and a selector.
  */
-export function createObj<V extends AnyState, S extends AnyState = AnyState>({
+export function createObj<V extends AnyState, Key extends string = string>({
   name,
   initialState,
 }: {
-  name: keyof S;
+  name: Key;
   initialState: V;
-}): ObjOutput<V, S> {
-  return {
-    schema: "obj",
-    name: name as string,
-    initialState,
+}): ObjOutput<V, Key> {
+  const actions: ObjActions<V> = {
     set: (value) => (state) => {
-      (state as any)[name] = value;
+      // biome-ignore lint/nursery/noUnsafeTypeAssertion: Immer's mapped draft value differs from V.
+      state[name] = value as Draft<SliceState<V>>[string];
     },
     reset: () => (state) => {
-      (state as any)[name] = initialState;
+      // biome-ignore lint/nursery/noUnsafeTypeAssertion: Immer's mapped draft value differs from V.
+      state[name] = initialState as Draft<SliceState<V>>[string];
     },
-    update:
-      <P extends keyof V>(prop: { key: P; value: V[P] }) =>
-      (state) => {
-        (state as any)[name][prop.key] = prop.value;
-      },
-    select: (state) => {
-      return (state as any)[name];
+    update: (prop) => (state) => {
+      // biome-ignore lint/nursery/noUnsafeTypeAssertion: dynamic slice key is not captured by SliceState.
+      const target = state[name] as Record<keyof V, unknown>;
+      target[prop.key] = prop.value;
     },
   };
+  return {
+    name,
+    schema: "obj",
+    initialState,
+    ...actions,
+    select: (state) => state[name],
+  } satisfies ObjOutput<V, Key>;
 }
 
 /**
@@ -52,5 +66,6 @@ export function createObj<V extends AnyState, S extends AnyState = AnyState>({
  * @param initialState - The initial object used for the slice.
  */
 export function obj<V extends AnyState>(initialState: V) {
-  return (name: string) => createObj<V, AnyState>({ name, initialState });
+  return (<Key extends string>(name: Key) =>
+    createObj<V, Key>({ name, initialState })) satisfies SliceDefinition;
 }

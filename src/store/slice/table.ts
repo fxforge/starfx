@@ -1,103 +1,173 @@
-import { createSelector } from "reselect";
-import type { AnyState, IdProp } from "../../types.js";
-import type { BaseSchema } from "../types.js";
+import type { Draft, Immutable } from "immer";
+import type { IdProp } from "../../types.js";
+import type { BaseSchema, SliceDefinition, SliceState } from "../types.js";
+import {
+  memoizeTableSelectors,
+  type TableReadSelectors,
+} from "./table-selectors.js";
 
-interface PropId {
-  id: IdProp;
-}
-
-interface PropIds {
-  ids: IdProp[];
-}
+type TableData<Entity> = Record<IdProp, Entity>;
+type TableRootState<Entity> = Record<string, TableData<Entity>>;
+type TableSelectorState = Record<string, unknown>;
+type TableDraftState<Entity> = Draft<TableRootState<Entity>>;
 
 interface PatchEntity<T> {
   [key: string]: Partial<T[keyof T]>;
 }
 
+type EntityOrFactory<Entity> = Entity | (() => Entity);
+const isFactory = <T>(value: T | (() => T)): value is () => T =>
+  typeof value === "function";
 const excludesFalse = <T>(n?: T): n is T => Boolean(n);
 
-function mustSelectEntity<Entity extends AnyState = AnyState>(
-  defaultEntity: Entity | (() => Entity),
+type TableSelectors<Entity, Found> = Omit<
+  TableReadSelectors<TableSelectorState, Immutable<Entity>, Found>,
+  "findById"
+> & {
+  findById: (
+    data: Readonly<TableData<Immutable<Entity>>>,
+    props: { id: IdProp },
+  ) => Found;
+};
+
+function tableSelectors<Row>(
+  selectTable: (state: TableSelectorState) => Readonly<TableData<Row>>,
+  empty?: EntityOrFactory<Row>,
 ) {
-  const isFn = typeof defaultEntity === "function";
-
-  return function selectEntity<S extends AnyState = AnyState>(
-    selectById: (s: S, p: PropId) => Entity | undefined,
-  ) {
-    return (state: S, { id }: PropId): Entity => {
-      if (isFn) {
-        const entity = defaultEntity as () => Entity;
-        return selectById(state, { id }) || entity();
-      }
-
-      return selectById(state, { id }) || (defaultEntity as Entity);
-    };
-  };
-}
-
-function tableSelectors<
-  Entity extends AnyState = AnyState,
-  S extends AnyState = AnyState,
->(
-  selectTable: (s: S) => Record<IdProp, Entity>,
-  empty?: Entity | (() => Entity) | undefined,
-) {
-  const must = empty ? mustSelectEntity(empty) : null;
-  const tableAsList = (data: Record<IdProp, Entity>): Entity[] =>
+  const tableAsList = (data: Readonly<TableData<Row>>) =>
     Object.values(data).filter(excludesFalse);
-  const findById = (data: Record<IdProp, Entity>, { id }: PropId) => data[id];
-  const findByIds = (
-    data: Record<IdProp, Entity>,
-    { ids }: PropIds,
-  ): Entity[] => ids.map((id) => data[id]).filter(excludesFalse);
-  const selectById = (
-    state: S,
-    { id }: PropId,
-  ): typeof empty extends undefined ? Entity | undefined : Entity => {
-    const data = selectTable(state);
-    return findById(data, { id });
+  const findById = (data: Readonly<TableData<Row>>, { id }: { id: IdProp }) => {
+    const row: Row | undefined = data[id];
+    return empty ? row || (isFactory(empty) ? empty() : empty) : row;
   };
-
-  const sbi = must ? must(selectById) : selectById;
+  const findByIds = (
+    data: Readonly<TableData<Row>>,
+    { ids }: { ids: readonly IdProp[] },
+  ) => ids.map((id) => data[id]).filter(excludesFalse);
+  const selectById = (state: TableSelectorState, props: { id: IdProp }) =>
+    findById(selectTable(state), props);
 
   return {
-    findById: must ? must(findById) : findById,
+    findById,
     findByIds,
     tableAsList,
     selectTable,
-    selectTableAsList: createSelector(selectTable, (data): Entity[] =>
-      tableAsList(data),
-    ),
-    selectById: sbi,
-    selectByIds: createSelector(
-      selectTable,
-      (_: S, p: PropIds) => p.ids,
-      (data, ids) => findByIds(data, { ids }),
-    ),
+    selectById,
+    ...memoizeTableSelectors(selectTable, findByIds, tableAsList),
   };
 }
 
+export interface TableActions<Entity = unknown> {
+  add: (e: SliceState<Entity>) => (s: TableDraftState<Entity>) => void;
+  set: (e: SliceState<Entity>) => (s: TableDraftState<Entity>) => void;
+  remove: (ids: IdProp[]) => (s: TableDraftState<Entity>) => void;
+  patch: (
+    e: PatchEntity<SliceState<Entity>>,
+  ) => (s: TableDraftState<Entity>) => void;
+  merge: (
+    e: PatchEntity<SliceState<Entity>>,
+  ) => (s: TableDraftState<Entity>) => void;
+  reset: () => (s: TableDraftState<Entity>) => void;
+}
+
 export interface TableOutput<
-  Entity extends AnyState,
-  S extends AnyState,
-  Empty extends Entity | undefined = Entity | undefined,
-> extends BaseSchema<Record<IdProp, Entity>> {
+  Entity = unknown,
+  Key extends string = string,
+  Found = Immutable<Entity> | undefined,
+> extends BaseSchema<Record<IdProp, Entity>, Key>,
+    TableActions<Entity>,
+    TableSelectors<Entity, Found> {
   schema: "table";
   initialState: Record<IdProp, Entity>;
-  empty: Empty;
-  add: (e: Record<IdProp, Entity>) => (s: S) => void;
-  set: (e: Record<IdProp, Entity>) => (s: S) => void;
-  remove: (ids: IdProp[]) => (s: S) => void;
-  patch: (e: PatchEntity<Record<IdProp, Entity>>) => (s: S) => void;
-  merge: (e: PatchEntity<Record<IdProp, Entity>>) => (s: S) => void;
-  reset: () => (s: S) => void;
-  findById: (d: Record<IdProp, Entity>, { id }: PropId) => Empty;
-  findByIds: (d: Record<IdProp, Entity>, { ids }: PropIds) => Entity[];
-  tableAsList: (d: Record<IdProp, Entity>) => Entity[];
-  selectTable: (s: S) => Record<IdProp, Entity>;
-  selectTableAsList: (state: S) => Entity[];
-  selectById: (s: S, p: PropId) => Empty;
-  selectByIds: (s: S, p: PropIds) => Entity[];
+  empty: Entity | undefined;
+}
+
+export function createTable<Entity = unknown, Key extends string = string>(p: {
+  name: Key;
+  initialState?: TableData<Entity>;
+  empty: EntityOrFactory<Entity>;
+}): TableOutput<Entity, Key, Immutable<Entity>> & { empty: Entity };
+export function createTable<Entity = unknown, Key extends string = string>(p: {
+  name: Key;
+  initialState?: TableData<Entity>;
+  empty?: EntityOrFactory<Entity>;
+}): TableOutput<Entity, Key>;
+export function createTable<Entity = unknown, Key extends string = string>({
+  name,
+  empty,
+  initialState = {},
+}: {
+  name: Key;
+  initialState?: Record<IdProp, Entity>;
+  empty?: Entity | (() => Entity);
+}): TableOutput<Entity, Key> {
+  const selectors = tableSelectors(
+    // biome-ignore lint/nursery/noUnsafeTypeAssertion: the generic slice key isn't in TableSelectorState.
+    (state: TableSelectorState) => state[name] as Immutable<TableData<Entity>>,
+    // biome-ignore lint/nursery/noUnsafeTypeAssertion: the selector's immutable row type differs from input.
+    empty as EntityOrFactory<Immutable<Entity>> | undefined,
+  );
+
+  const actions: TableActions<Entity> = {
+    add: (entities) => (state) => {
+      const table = state[name];
+      Object.keys(entities).forEach((id) => {
+        // biome-ignore lint/nursery/noUnsafeTypeAssertion: Immer maps generic entity rows to draft rows.
+        table[id] = entities[id] as Draft<TableData<Entity>>[string];
+      });
+    },
+    set: (entities) => (state) => {
+      // biome-ignore lint/nursery/noUnsafeTypeAssertion: Immer maps generic table data to a draft shape.
+      state[name] = entities as Draft<TableData<Entity>>;
+    },
+    remove: (ids) => (state) => {
+      const table = state[name];
+      ids.forEach((id) => {
+        delete table[id];
+      });
+    },
+    patch: (entities) => (state) => {
+      const table = state[name];
+      Object.keys(entities).forEach((id) => {
+        // biome-ignore lint/nursery/noUnsafeTypeAssertion: generic indexed draft lookup loses the entity type.
+        const row = table[id] as Entity | undefined;
+        // biome-ignore lint/nursery/noUnsafeTypeAssertion: Immer's recursive draft transform isn't inferred here.
+        table[id] = { ...row, ...entities[id] } as Draft<
+          TableData<Entity>
+        >[string];
+      });
+    },
+    merge: (entities) => (state) => {
+      const table = state[name];
+      Object.keys(entities).forEach((id) => {
+        // biome-ignore lint/nursery/noUnsafeTypeAssertion: merge intentionally traverses generic entity fields.
+        const entity = entities[id] as Record<string, unknown>;
+        // biome-ignore lint/nursery/noUnsafeTypeAssertion: merge intentionally traverses generic draft fields.
+        const row = table[id] as Record<string, unknown>;
+        Object.keys(entity).forEach((prop) => {
+          const val = entity[prop];
+          if (Array.isArray(val)) {
+            // biome-ignore lint/nursery/noUnsafeTypeAssertion: arrays are appended only after runtime narrowing.
+            (row[prop] as unknown[]).push(...val);
+          } else {
+            row[prop] = val;
+          }
+        });
+      });
+    },
+    reset: () => (state) => {
+      // biome-ignore lint/nursery/noUnsafeTypeAssertion: Immer maps generic table data to a draft shape.
+      state[name] = initialState as Draft<TableData<Entity>>;
+    },
+  };
+  return {
+    name,
+    schema: "table",
+    initialState,
+    empty: isFactory(empty) ? empty() : empty,
+    ...actions,
+    ...selectors,
+  } satisfies TableOutput<Entity, Key>;
 }
 
 /**
@@ -105,7 +175,7 @@ export interface TableOutput<
  *
  * @remarks
  * The table slice mimics a database table where entities are stored in a
- * `Record<Id, Entity>` structure. It provides:
+ * `Record<IdProp, Entity>` structure. It provides:
  *
  * **Selectors:**
  * - `selectTable` - Get the entire table object
@@ -117,8 +187,8 @@ export interface TableOutput<
  * - `add` - Add or replace entities
  * - `set` - Replace entire table
  * - `remove` - Remove entities by ids
- * - `patch` - Partially update entities
- * - `merge` - Deep merge entities
+ * - `patch` - Shallowly update entities, inserting missing rows
+ * - `merge` - Update existing entities, appending to existing array fields
  * - `reset` - Reset to initial state
  *
  * **Empty value:**
@@ -127,11 +197,9 @@ export interface TableOutput<
  * stable assumptions about data shape (no optional chaining needed).
  *
  * @typeParam Entity - The entity type stored in the table.
- * @typeParam S - The root state type.
- * @param p - Table configuration.
- * @param p.name - The state key for this table.
- * @param p.initialState - Optional initial map of entities.
- * @param p.empty - Optional empty entity (or factory) returned for missing lookups.
+ * @param options - Table configuration.
+ * @param options.initialState - Optional initial map of entities.
+ * @param options.empty - Optional empty entity (or factory) returned for missing lookups.
  * @returns A {@link TableOutput} with selectors and mutation helpers.
  *
  * @see {@link https://bower.sh/death-by-thousand-existential-checks | Why empty values matter}
@@ -139,15 +207,19 @@ export interface TableOutput<
  *
  * @example Basic usage
  * ```ts
+ * import { createSchema, createStore, select, slice } from "starfx";
+ *
  * interface User {
  *   id: string;
  *   name: string;
  *   email: string;
  * }
  *
- * const [schema, initialState] = createSchema({
+ * const schema = createSchema({
  *   users: slice.table<User>({ empty: { id: '', name: '', email: '' } }),
  * });
+ * const store = createStore({ schema });
+ * // then in your thunks or api
  *
  * // Add users
  * yield* schema.update(
@@ -169,115 +241,27 @@ export interface TableOutput<
  * yield* schema.update(schema.users.remove(['2']));
  * ```
  */
-export function createTable<
-  Entity extends AnyState = AnyState,
-  S extends AnyState = AnyState,
->(p: {
-  name: keyof S;
-  initialState?: Record<IdProp, Entity>;
-  empty: Entity | (() => Entity);
-}): TableOutput<Entity, S, Entity>;
-export function createTable<
-  Entity extends AnyState = AnyState,
-  S extends AnyState = AnyState,
->(p: {
-  name: keyof S;
-  initialState?: Record<IdProp, Entity>;
-  empty?: Entity | (() => Entity);
-}): TableOutput<Entity, S, Entity | undefined>;
-export function createTable<
-  Entity extends AnyState = AnyState,
-  S extends AnyState = AnyState,
->({
-  name,
-  empty,
-  initialState = {},
-}: {
-  name: keyof S;
-  initialState?: Record<IdProp, Entity>;
-  empty?: Entity | (() => Entity);
-}): TableOutput<Entity, S, Entity | undefined> {
-  const selectors = tableSelectors<Entity, S>((s: S) => s[name], empty);
-
-  return {
-    schema: "table",
-    name: name as string,
-    initialState,
-    empty: typeof empty === "function" ? empty() : empty,
-    add: (entities) => (s) => {
-      const state = selectors.selectTable(s);
-      Object.keys(entities).forEach((id) => {
-        state[id] = entities[id];
-      });
-    },
-
-    set: (entities) => (s) => {
-      (s as any)[name] = entities;
-    },
-    remove: (ids) => (s) => {
-      const state = selectors.selectTable(s);
-      ids.forEach((id) => {
-        delete state[id];
-      });
-    },
-    patch: (entities) => (s) => {
-      const state = selectors.selectTable(s);
-      Object.keys(entities).forEach((id) => {
-        state[id] = { ...state[id], ...entities[id] };
-      });
-    },
-    merge: (entities) => (s) => {
-      const state = selectors.selectTable(s);
-      Object.keys(entities).forEach((id) => {
-        const entity = entities[id];
-        Object.keys(entity).forEach((prop) => {
-          const val = entity[prop];
-          if (Array.isArray(val)) {
-            const list = val as any[];
-            (state as any)[id][prop].push(...list);
-          } else {
-            (state as any)[id][prop] = entities[id][prop];
-          }
-        });
-      });
-    },
-    reset: () => (s) => {
-      (s as any)[name] = initialState;
-    },
-    ...selectors,
-  };
-}
-
-export function table<
-  Entity extends AnyState = AnyState,
-  S extends AnyState = AnyState,
->(p: {
-  initialState?: Record<IdProp, Entity>;
-  empty: Entity | (() => Entity);
-}): (n: string) => TableOutput<Entity, S, Entity>;
-export function table<
-  Entity extends AnyState = AnyState,
-  S extends AnyState = AnyState,
->(p?: {
-  initialState?: Record<IdProp, Entity>;
-  empty?: Entity | (() => Entity);
-}): (n: string) => TableOutput<Entity, S, Entity | undefined>;
-/**
- * Shortcut for defining a `table` slice when building schema declarations.
- *
- * @param initialState - Optional initial entity map.
- * @param empty - Optional empty entity or factory.
- * @returns A factory function accepting the slice name.
- */
-export function table<
-  Entity extends AnyState = AnyState,
-  S extends AnyState = AnyState,
->({
-  initialState,
-  empty,
-}: {
-  initialState?: Record<IdProp, Entity>;
-  empty?: Entity | (() => Entity);
-} = {}): (n: string) => TableOutput<Entity, S, Entity | undefined> {
-  return (name: string) => createTable<Entity>({ name, empty, initialState });
+export function table<Entity = unknown>(options: {
+  initialState?: TableData<Entity>;
+  empty: EntityOrFactory<Entity>;
+}): <Key extends string>(
+  name: Key,
+) => TableOutput<Entity, Key, Immutable<Entity>> & { empty: Entity };
+export function table<Entity = unknown>(options?: {
+  initialState?: TableData<Entity>;
+  empty?: EntityOrFactory<Entity>;
+}): <Key extends string>(name: Key) => TableOutput<Entity, Key>;
+export function table<Entity = unknown>(
+  options: {
+    initialState?: Record<IdProp, Entity>;
+    empty?: Entity | (() => Entity);
+  } = {},
+): <Key extends string>(name: Key) => TableOutput<Entity, Key> {
+  const { initialState, empty } = options;
+  return (<Key extends string>(name: Key) =>
+    createTable<Entity, Key>({
+      name,
+      empty,
+      initialState,
+    })) satisfies SliceDefinition;
 }

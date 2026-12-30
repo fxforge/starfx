@@ -31,7 +31,7 @@ a place for `starfx` and third-party functionality to hold their state.
 ```ts
 import { createSchema, slice } from "starfx";
 
-const [schema, initialState] = createSchema({
+const schema = createSchema({
   cache: slice.table(),
   loaders: slice.loaders(),
 });
@@ -49,7 +49,7 @@ ought to be and it has a couple functions to manage and query the value stored
 inside of it.
 
 ```ts
-const [schema] = createSchema({
+const schema = createSchema({
   nav: slice.any<bool>(false),
 });
 
@@ -65,7 +65,7 @@ function*() {
 This slice has some custom actions to manage a number value.
 
 ```ts
-const [schema] = createSchema({
+const schema = createSchema({
   views: slice.num(0),
 });
 
@@ -84,7 +84,7 @@ This slice is probably not super useful since it is essentially the same as
 `slice.any<string>` but we could add more actions to it in the future.
 
 ```ts
-const [schema] = createSchema({
+const schema = createSchema({
   token: slice.str(""),
 });
 
@@ -101,7 +101,7 @@ This is a specialized slice with some custom actions to deal with javascript
 objects.
 
 ```ts
-const [schema] = createSchema({
+const schema = createSchema({
   settings: slice.obj({
     notifications: false,
     theme: "light",
@@ -131,7 +131,7 @@ type Table<Entity = any> = Record<string | number, Entity>;
 The key is the entity's primary id and the value is the entity itself.
 
 ```ts
-const [schema] = createSchema({
+const schema = createSchema({
   users: slice.table({ empty: { id: "", name: "" } }),
 });
 
@@ -154,10 +154,10 @@ function*() {
   );
   
   // selectors
-  yield* select(schema.users.selectTable());
-  yield* select(schema.users.selectTableAsList());
-  yield* select(schema.users.selectById({ id: user1.id }));
-  yield* select(schema.users.selectByIds({ ids: [user1.id, user2.id] }));
+  yield* select(schema.users.selectTable);
+  yield* select(schema.users.selectTableAsList);
+  yield* select(schema.users.selectById, { id: user1.id });
+  yield* select(schema.users.selectByIds, { ids: [user1.id, user2.id] });
 
   yield* schema.update(schema.users.reset());
 }
@@ -165,9 +165,8 @@ function*() {
 
 ### empty
 
-When `empty` is provided to `slice.table` and we use a selector like
-`selectById` to find an entity that does **not** exist, we will return the
-`empty` value.
+`selectById` returns `undefined` when a row is missing, unless you supply
+an `empty` value or factory to `slice.table`.
 
 This mimicks golang's empty values but catered towards entities. When `empty` is
 provided, we guarentee that `selectById` will return the correct state shape,
@@ -177,6 +176,18 @@ By providing a "default" entity when none exists, it promotes safer code because
 it creates stable assumptions about the data we have when performing lookups.
 The last thing we want to do is litter our view layer with optional chaining,
 because it sets up poor assumptions about the data we have.
+
+Native adapters can use the same selectors with `createTableSelectors`. Pass
+a pure function that reads an existing table from the cached snapshot defined in
+the adapter:
+
+```ts
+const users = createTableSelectors((snapshot: AppSnapshot) => snapshot.plan.users);
+```
+
+Generated Immer writes retain their slice key. Pass them to
+`schema.update(...)`; use `store.update(...)` for raw Immer draft callbacks
+on the default schema. Native write helpers still target their own storage API.
 
 Read more about this design philosophy in my blog post:
 [Death by a thousand existential checks](https://bower.sh/death-by-thousand-existential-checks).
@@ -194,14 +205,14 @@ This is a specialized database table specific to managing loaders in `starfx`.
 [Read more about loaders here](/loaders).
 
 ```ts
-const [schema] = createSchema({
+const schema = createSchema({
   loaders: slice.loaders(),
 });
 
 function*() {
   yield* schema.update(schema.loaders.start({ id: "my-id" }));
   yield* schema.update(schema.loaders.success({ id: "my-id" }));
-  const loader = yield* select(schema.loaders.selectById({ id: "my-id" }));
+  const loader = yield* select(schema.loaders.selectById, { id: "my-id" });
   console.log(loader);
 }
 ```
@@ -211,8 +222,7 @@ function*() {
 We will build a `counter` slice to demonstrate how to build your own slices.
 
 ```ts
-import type { AnyState } from "starfx";
-import { BaseSchema, select } from "starfx/store";
+import { type AnyState, type BaseSchema, createSchema, createStore, select } from "starfx";
 
 export interface CounterOutput<S extends AnyState> extends BaseSchema<number> {
   schema: "counter";
@@ -249,17 +259,17 @@ export function counter(initialState?: number) {
   return (name: string) => createCounter<AnyState>({ name, initialState });
 }
 
-const [schema, initialState] = createSchema({
+const schema = createSchema({
   counter: counter(100),
 });
-const store = createStore(initialState);
-
-store.run(function* () {
+function* demo() {
   yield* schema.update([
     schema.counter.increment(),
     schema.counter.increment(),
   ]);
   const result = yield* select(schema.counter.select);
   console.log(result); // 102
-});
+}
+
+const store = createStore({ schema, tasks: [demo] });
 ```

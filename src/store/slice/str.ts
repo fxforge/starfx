@@ -1,13 +1,23 @@
-import type { AnyState } from "../../types.js";
-import type { BaseSchema } from "../types.js";
+import type { Draft } from "immer";
+import type { BaseSchema, SliceDefinition, SliceState } from "../types.js";
 
-export interface StrOutput<S extends AnyState = AnyState>
-  extends BaseSchema<string> {
+type StrRootState = SliceState<string>;
+
+export interface StrActions {
+  set: (v: string) => (s: Draft<StrRootState>) => void;
+  reset: () => (s: Draft<StrRootState>) => void;
+}
+
+export interface StrSelectors<Key extends string = string> {
+  select: (s: Record<Key, string>) => string;
+}
+
+export interface StrOutput<Key extends string = string>
+  extends BaseSchema<string, Key>,
+    StrActions,
+    StrSelectors<Key> {
   schema: "str";
   initialState: string;
-  set: (v: string) => (s: S) => void;
-  reset: () => (s: S) => void;
-  select: (s: S) => string;
 }
 
 /**
@@ -17,27 +27,28 @@ export interface StrOutput<S extends AnyState = AnyState>
  * @param initialState - Optional initial string value (defaults to empty string).
  * @returns A `StrOutput` containing setters and selector helpers.
  */
-export function createStr<S extends AnyState = AnyState>({
+export function createStr<Key extends string>({
   name,
   initialState = "",
 }: {
-  name: keyof S;
+  name: Key;
   initialState?: string;
-}): StrOutput<S> {
-  return {
-    schema: "str",
-    name: name as string,
-    initialState,
+}): StrOutput<Key> {
+  const actions: StrActions = {
     set: (value) => (state) => {
-      (state as any)[name] = value;
+      state[name] = value;
     },
     reset: () => (state) => {
-      (state as any)[name] = initialState;
-    },
-    select: (state) => {
-      return (state as any)[name];
+      state[name] = initialState;
     },
   };
+  return {
+    name,
+    schema: "str",
+    initialState,
+    ...actions,
+    select: (state) => state[name],
+  } satisfies StrOutput<Key>;
 }
 
 /**
@@ -46,5 +57,6 @@ export function createStr<S extends AnyState = AnyState>({
  * @param initialState - Optional initial string value.
  */
 export function str(initialState?: string) {
-  return (name: string) => createStr<AnyState>({ name, initialState });
+  return (<Key extends string>(name: Key) =>
+    createStr({ name, initialState })) satisfies SliceDefinition;
 }

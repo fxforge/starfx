@@ -22,6 +22,10 @@ export const slice = {
    */
   loader: loaders,
 };
+export {
+  createTableSelectors,
+  type TableReadSelectors,
+} from "./table-selectors.js";
 export type {
   AnyOutput,
   LoaderOutput,

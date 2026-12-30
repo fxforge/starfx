@@ -1,12 +1,23 @@
-import type { AnyState } from "../../types.js";
-import type { BaseSchema } from "../types.js";
+import type { Draft, Immutable } from "immer";
+import type { BaseSchema, SliceDefinition, SliceState } from "../types.js";
 
-export interface AnyOutput<V, S extends AnyState> extends BaseSchema<V> {
+type AnyRootState<V> = SliceState<V>;
+
+export interface AnyActions<V = unknown> {
+  set: (v: V) => (s: Draft<AnyRootState<V>>) => void;
+  reset: () => (s: Draft<AnyRootState<V>>) => void;
+}
+
+export interface AnySelectors<V = unknown, Key extends string = string> {
+  select: (s: Record<Key, Immutable<V>>) => Immutable<V>;
+}
+
+export interface AnyOutput<V = unknown, Key extends string = string>
+  extends BaseSchema<V, Key>,
+    AnyActions<V>,
+    AnySelectors<V, Key> {
   schema: "any";
   initialState: V;
-  set: (v: V) => (s: S) => void;
-  reset: () => (s: S) => void;
-  select: (s: S) => V;
 }
 
 /**
@@ -16,27 +27,30 @@ export interface AnyOutput<V, S extends AnyState> extends BaseSchema<V> {
  * @param initialState - The initial value for the slice.
  * @returns An `AnyOutput` providing setter, reset, and selector helpers.
  */
-export function createAny<V, S extends AnyState = AnyState>({
+export function createAny<V, Key extends string = string>({
   name,
   initialState,
 }: {
-  name: keyof S;
+  name: Key;
   initialState: V;
-}): AnyOutput<V, S> {
-  return {
-    schema: "any",
-    name: name as string,
-    initialState,
+}): AnyOutput<V, Key> {
+  const actions: AnyActions<V> = {
     set: (value) => (state) => {
-      (state as any)[name] = value;
+      // biome-ignore lint/nursery/noUnsafeTypeAssertion: dynamic slice key has a generic runtime value.
+      state[name] = value as Draft<AnyRootState<V>>[string];
     },
     reset: () => (state) => {
-      (state as any)[name] = initialState;
-    },
-    select: (state) => {
-      return (state as any)[name];
+      // biome-ignore lint/nursery/noUnsafeTypeAssertion: dynamic slice key has a generic runtime value.
+      state[name] = initialState as Draft<AnyRootState<V>>[string];
     },
   };
+  return {
+    name,
+    schema: "any",
+    initialState,
+    ...actions,
+    select: (state) => state[name],
+  } satisfies AnyOutput<V, Key>;
 }
 
 /**
@@ -45,5 +59,6 @@ export function createAny<V, S extends AnyState = AnyState>({
  * @param initialState - The initial value for the slice.
  */
 export function any<V>(initialState: V) {
-  return (name: string) => createAny<V, AnyState>({ name, initialState });
+  return (<Key extends string>(name: Key) =>
+    createAny<V, Key>({ name, initialState })) satisfies SliceDefinition;
 }

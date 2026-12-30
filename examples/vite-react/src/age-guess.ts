@@ -1,3 +1,4 @@
+import { registerResource } from "starfx";
 import { type Operation, resource } from "starfx/effection";
 
 export function guessAge(): Operation<{ guess: number; accumulated: number }> {
@@ -25,3 +26,5 @@ export function guessAge(): Operation<{ guess: number; accumulated: number }> {
     }
   });
 }
+
+export const GlobalGuesser = registerResource("global-guesser", guessAge());

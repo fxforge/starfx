@@ -13,10 +13,11 @@ import { actions, customKey, err, queryCtx } from "./query.js";
 export interface ApiMdwProps<
   Ctx extends ApiCtx = ApiCtx,
   M extends AnyState = AnyState,
+  CacheEntity = unknown,
 > {
   schema: {
-    loaders: LoaderOutput<M, AnyState>;
-    cache: TableOutput<any, AnyState>;
+    loaders: LoaderOutput<M>;
+    cache: TableOutput<CacheEntity>;
   };
   errorFn?: (ctx: Ctx) => string;
 }
@@ -62,9 +63,11 @@ function isErrorLike(err: unknown): err is ErrorLike {
  * api.use(mdw.fetch({ baseUrl: 'https://api.example.com' }));
  * ```
  */
-export function api<Ctx extends ApiCtx = ApiCtx, S extends AnyState = AnyState>(
-  props: ApiMdwProps<Ctx, S>,
-) {
+export function api<
+  Ctx extends ApiCtx = ApiCtx,
+  M extends AnyState = AnyState,
+  CacheEntity = unknown,
+>(props: ApiMdwProps<Ctx, M, CacheEntity>) {
   return compose<Ctx>([
     err,
     actions,
@@ -106,14 +109,16 @@ export function api<Ctx extends ApiCtx = ApiCtx, S extends AnyState = AnyState>(
  * });
  * ```
  */
-export function cache<Ctx extends ApiCtx = ApiCtx>(schema: {
-  cache: TableOutput<any, AnyState>;
-}) {
+export function cache<
+  Ctx extends ApiCtx = ApiCtx,
+  CacheEntity = unknown,
+>(schema: { cache: TableOutput<CacheEntity> }) {
   return function* cache(ctx: Ctx, next: Next) {
     ctx.cacheData = yield* select(schema.cache.selectById, { id: ctx.key });
     yield* next();
     if (!ctx.cache) return;
-    let data;
+    // biome-ignore lint/suspicious/noExplicitAny: generically add the return to cache
+    let data: any;
     if (ctx.json.ok) {
       data = ctx.json.value;
     } else {
@@ -158,19 +163,22 @@ export function cache<Ctx extends ApiCtx = ApiCtx>(schema: {
  * });
  * ```
  */
-export function loader<M extends AnyState = AnyState>(schema: {
-  loaders: LoaderOutput<M, AnyState>;
+export function loader<M extends AnyState = AnyState>({
+  loaders: typedLoaders,
+}: {
+  loaders: LoaderOutput<M>;
 }) {
+  const loaders = typedLoaders as LoaderOutput;
   return function* <Ctx extends ThunkCtxWLoader = ThunkCtxWLoader>(
     ctx: Ctx,
     next: Next,
   ) {
     yield* updateStore([
-      schema.loaders.start({ id: ctx.name }),
-      schema.loaders.start({ id: ctx.key }),
+      loaders.start({ id: ctx.name }),
+      loaders.start({ id: ctx.key }),
     ]);
 
-    if (!ctx.loader) ctx.loader = {} as any;
+    if (!ctx.loader) ctx.loader = {};
 
     try {
       yield* next();
@@ -180,8 +188,8 @@ export function loader<M extends AnyState = AnyState>(schema: {
       }
 
       yield* updateStore([
-        schema.loaders.success({ id: ctx.name, ...ctx.loader }),
-        schema.loaders.success({ id: ctx.key, ...ctx.loader }),
+        loaders.success({ id: ctx.name, ...ctx.loader }),
+        loaders.success({ id: ctx.key, ...ctx.loader }),
       ]);
     } catch (err) {
       if (!ctx.loader) {
@@ -190,27 +198,27 @@ export function loader<M extends AnyState = AnyState>(schema: {
 
       const message = isErrorLike(err) ? err.message : "unknown exception";
       yield* updateStore([
-        schema.loaders.error({
+        loaders.error({
           id: ctx.name,
           message,
           ...ctx.loader,
         }),
-        schema.loaders.error({
+        loaders.error({
           id: ctx.key,
           message,
           ...ctx.loader,
         }),
       ]);
     } finally {
-      const loaders = yield* select((s: any) =>
-        schema.loaders.selectByIds(s, { ids: [ctx.name, ctx.key] }),
-      );
-      const ids = loaders
+      const selected = yield* select(loaders.selectByIds, {
+        ids: [ctx.name, ctx.key],
+      });
+      const ids = selected
         .filter((loader) => loader.status === "loading")
         .map((loader) => loader.id);
 
       if (ids.length > 0) {
-        yield* updateStore(schema.loaders.resetByIds(ids));
+        yield* updateStore(loaders.resetByIds(ids));
       }
     }
   };
@@ -249,20 +257,25 @@ function defaultErrorFn<Ctx extends ApiCtx = ApiCtx>(ctx: Ctx) {
  */
 export function loaderApi<
   Ctx extends ApiCtx = ApiCtx,
-  S extends AnyState = AnyState,
->({ schema, errorFn = defaultErrorFn }: ApiMdwProps<Ctx, S>) {
+  M extends AnyState = AnyState,
+  CacheEntity = unknown,
+>({
+  schema: { loaders: typedLoaders },
+  errorFn = defaultErrorFn,
+}: ApiMdwProps<Ctx, M, CacheEntity>) {
+  const loaders = typedLoaders as LoaderOutput;
   return function* trackLoading(ctx: Ctx, next: Next) {
     try {
       yield* updateStore([
-        schema.loaders.start({ id: ctx.name }),
-        schema.loaders.start({ id: ctx.key }),
+        loaders.start({ id: ctx.name }),
+        loaders.start({ id: ctx.key }),
       ]);
-      if (!ctx.loader) ctx.loader = {} as any;
+      if (!ctx.loader) ctx.loader = {};
 
       yield* next();
 
       if (!ctx.response) {
-        yield* updateStore(schema.loaders.resetByIds([ctx.name, ctx.key]));
+        yield* updateStore(loaders.resetByIds([ctx.name, ctx.key]));
         return;
       }
 
@@ -272,12 +285,12 @@ export function loaderApi<
 
       if (!ctx.response.ok) {
         yield* updateStore([
-          schema.loaders.error({
+          loaders.error({
             id: ctx.name,
             message: errorFn(ctx),
             ...ctx.loader,
           }),
-          schema.loaders.error({
+          loaders.error({
             id: ctx.key,
             message: errorFn(ctx),
             ...ctx.loader,
@@ -287,31 +300,31 @@ export function loaderApi<
       }
 
       yield* updateStore([
-        schema.loaders.success({ id: ctx.name, ...ctx.loader }),
-        schema.loaders.success({ id: ctx.key, ...ctx.loader }),
+        loaders.success({ id: ctx.name, ...ctx.loader }),
+        loaders.success({ id: ctx.key, ...ctx.loader }),
       ]);
     } catch (err) {
       const message = isErrorLike(err) ? err.message : "unknown exception";
       yield* updateStore([
-        schema.loaders.error({
+        loaders.error({
           id: ctx.name,
           message,
           ...ctx.loader,
         }),
-        schema.loaders.error({
+        loaders.error({
           id: ctx.key,
           message,
           ...ctx.loader,
         }),
       ]);
     } finally {
-      const loaders = yield* select((s: any) =>
-        schema.loaders.selectByIds(s, { ids: [ctx.name, ctx.key] }),
-      );
-      const ids = loaders
+      const selected = yield* select(loaders.selectByIds, {
+        ids: [ctx.name, ctx.key],
+      });
+      const ids = selected
         .filter((loader) => loader.status === "loading")
         .map((loader) => loader.id);
-      yield* updateStore(schema.loaders.resetByIds(ids));
+      yield* updateStore(loaders.resetByIds(ids));
     }
   };
 }

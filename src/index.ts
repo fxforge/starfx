@@ -37,6 +37,10 @@ export {
   useAbortSignal,
 } from "./effection.js";
 export * from "./fx/index.js";
+export {
+  type InspectorAttributes,
+  setInspectorAttributes,
+} from "./inspector.js";
 export * from "./mdw/index.js";
 export * from "./query/index.js";
 export * from "./store/index.js";

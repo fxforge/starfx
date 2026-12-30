@@ -1,11 +1,19 @@
 import ReactDOM from "react-dom/client";
-import { createApi, createSchema, createStore, mdw, timer } from "starfx";
+import {
+  createApi,
+  createSchema,
+  createStore,
+  mdw,
+  slice,
+  timer,
+} from "starfx";
 import { Provider, useCache } from "starfx/react";
 
-const [schema, initialState] = createSchema();
-const store = createStore({ initialState });
-
 const api = createApi();
+const schema = createSchema({
+  cache: slice.table(),
+  loaders: slice.loaders(),
+});
 // mdw = middleware
 api.use(mdw.api({ schema }));
 api.use(api.routes());
@@ -17,14 +25,10 @@ const fetchRepo = api.get(
   api.cache(),
 );
 
-store.run(api.register);
+const store = createStore({ schema, tasks: [api.register] });
 
 function App() {
-  return (
-    <Provider schema={schema} store={store}>
-      <Example />
-    </Provider>
-  );
+  return <Example />;
 }
 
 function Example() {
@@ -47,7 +51,7 @@ function Example() {
 
 const root = document.getElementById("root") as HTMLElement;
 ReactDOM.createRoot(root).render(
-  <Provider schema={schema} store={store}>
+  <Provider store={store} schema={schema}>
     <App />
   </Provider>,
 );

@@ -1,19 +1,24 @@
 import {
   createScope,
+  createThunks,
   type Operation,
   parallel,
   put,
   type Result,
+  resource,
   sleep,
   take,
 } from "../index.js";
 import {
+  createSchema,
   createStore,
+  registerResource,
   StoreContext,
   StoreUpdateContext,
+  slice,
   updateStore,
 } from "../store/index.js";
-import { expect, test } from "../test.js";
+import { describe, expect, test } from "../test.js";
 
 interface User {
   id: string;
@@ -51,6 +56,7 @@ const updateUser =
     const users = findUsers(state);
     users[id].name = name;
 
+    // biome-ignore lint/suspicious/noExplicitAny: test-only
     (users as any)[2] = undefined;
     users[3] = { id: "", name: "" };
 
@@ -58,15 +64,31 @@ const updateUser =
     state.dev = true;
   };
 
+const testSchema = (initialState: Partial<State> = {}) => {
+  return createSchema({
+    users: slice.table<User>({ initialState: initialState.users ?? {} })(
+      "users",
+    ),
+    theme: slice.str(initialState.theme ?? "")("theme"),
+    token: slice.str(initialState.token ?? "")("token"),
+    dev: slice.any<boolean>(initialState.dev ?? false)("dev"),
+  });
+};
+
 test("update store and receives update from channel `StoreUpdateContext`", async () => {
   expect.assertions(1);
   const [scope] = createScope();
-  const initialState: Partial<State> = {
-    users: { 1: { id: "1", name: "testing" }, 2: { id: "2", name: "wow" } },
-    dev: false,
-  };
-  createStore({ scope, initialState });
-  let store;
+  const schema = createSchema({
+    users: slice.table<User>({
+      initialState: {
+        1: { id: "1", name: "testing" },
+        2: { id: "2", name: "wow" },
+      },
+    })("users"),
+    dev: slice.any(false)("dev"),
+  });
+  createStore({ scope, schema });
+  let store: { getState(): unknown } | undefined;
   await scope.run(function* (): Operation<Result<void>[]> {
     const result = yield* parallel([
       function* () {
@@ -78,12 +100,12 @@ test("update store and receives update from channel `StoreUpdateContext`", async
       function* () {
         // TODO we may need to consider how to handle this, is it a breaking change?
         yield* sleep(0);
-        yield* updateStore(updateUser({ id: "1", name: "eric" }));
+        yield* updateStore<State>(updateUser({ id: "1", name: "eric" }));
       },
     ]);
     return yield* result;
   });
-  expect((store as any)?.getState()).toEqual({
+  expect(store?.getState()).toEqual({
     users: { 1: { id: "1", name: "eric" }, 3: { id: "", name: "" } },
     dev: true,
   });
@@ -91,13 +113,10 @@ test("update store and receives update from channel `StoreUpdateContext`", async
 
 test("update store and receives update from `subscribe()`", async () => {
   expect.assertions(1);
-  const initialState: Partial<State> = {
+  const schema = testSchema({
     users: { 1: { id: "1", name: "testing" }, 2: { id: "2", name: "wow" } },
-    dev: false,
-    theme: "",
-    token: "",
-  };
-  const store = createStore({ initialState });
+  });
+  const store = createStore({ schema });
 
   store.subscribe(() => {
     expect(store.getState()).toEqual({
@@ -109,25 +128,22 @@ test("update store and receives update from `subscribe()`", async () => {
   });
 
   await store.run(function* () {
-    yield* updateStore(updateUser({ id: "1", name: "eric" }));
+    yield* updateStore<State>(updateUser({ id: "1", name: "eric" }));
   });
 });
 
 test("emit Action and update store", async () => {
   expect.assertions(1);
-  const initialState: Partial<State> = {
+  const schema = testSchema({
     users: { 1: { id: "1", name: "testing" }, 2: { id: "2", name: "wow" } },
-    dev: false,
-    theme: "",
-    token: "",
-  };
-  const store = createStore({ initialState });
+  });
+  const store = createStore({ schema });
 
   await store.run(function* (): Operation<void> {
     const result = yield* parallel([
       function* (): Operation<void> {
         const action = yield* take<UpdateUserProps>("UPDATE_USER");
-        yield* updateStore(updateUser(action.payload));
+        yield* updateStore<State>(updateUser(action.payload));
       },
       function* () {
         // TODO we may need to consider how to handle this, is it a breaking change?
@@ -148,13 +164,10 @@ test("emit Action and update store", async () => {
 
 test("resets store", async () => {
   expect.assertions(2);
-  const initialState: Partial<State> = {
+  const schema = testSchema({
     users: { 1: { id: "1", name: "testing" }, 2: { id: "2", name: "wow" } },
-    dev: false,
-    theme: "",
-    token: "",
-  };
-  const store = createStore({ initialState });
+  });
+  const store = createStore({ schema });
 
   await store.run(function* () {
     yield* store.update((s) => {
@@ -178,5 +191,82 @@ test("resets store", async () => {
     dev: false,
     theme: "",
     token: "",
+  });
+});
+
+describe(".registerResource", () => {
+  function guessAge(): Operation<{ guess: number; cumulative: null | number }> {
+    return resource(function* (provide) {
+      let cumulative = 0 as null | number;
+      try {
+        yield* provide({
+          get guess() {
+            const random = Math.floor(Math.random() * 100);
+            if (cumulative !== null) cumulative += random;
+            return random;
+          },
+          get cumulative() {
+            return cumulative;
+          },
+        });
+      } finally {
+        cumulative = null;
+      }
+    });
+  }
+
+  test("expects resource", async () => {
+    expect.assertions(1);
+
+    const thunk = createThunks();
+    thunk.use(thunk.routes());
+    const [scope] = createScope();
+    const TestContext = registerResource("test:context", guessAge());
+    const store = createStore({
+      scope,
+      schema: createSchema(),
+      tasks: [TestContext.initialize, thunk.register],
+    });
+    let acc = "bla";
+    const action = thunk.create("/users", function* (_payload, next) {
+      const c = yield* TestContext.get();
+      if (c) acc += "b";
+      next();
+    });
+
+    await store.run(function* (): Operation<void> {
+      store.dispatch(action());
+    });
+
+    expect(acc).toBe("blab");
+  });
+
+  test("uses resource", async () => {
+    expect.assertions(2);
+
+    const thunk = createThunks();
+    thunk.use(thunk.routes());
+    const [scope] = createScope();
+    const TestContext = registerResource("test:context", guessAge());
+    const store = createStore({
+      scope,
+      schema: createSchema(),
+      tasks: [TestContext.initialize, thunk.register],
+    });
+    let guess = 0;
+    let acc = 0;
+    const action = thunk.create("/users", function* (_payload, next) {
+      const c = yield* TestContext.expect();
+      guess += c.guess;
+      acc += c.cumulative ?? 0;
+      next();
+    });
+
+    await store.run(function* (): Operation<void> {
+      store.dispatch(action());
+    });
+
+    expect(guess).toBeGreaterThan(0);
+    expect(acc).toEqual(guess);
   });
 });

@@ -1,11 +1,12 @@
 import { createApi, createSchema, type IdProp, mdw, slice } from "starfx";
+import { createTypedHooks } from "starfx/react";
 
 interface User {
   id: IdProp;
   name: string;
 }
 
-export const [schema, initialState] = createSchema({
+export const schema = createSchema({
   users: slice.table<User>({ empty: { id: "", name: "" } }),
   cache: slice.table(),
   loaders: slice.loaders(),
@@ -33,3 +34,5 @@ export const fetchUsers = api.get<never, User[]>(
     yield* schema.update(schema.users.add(users));
   },
 );
+
+export const { useSelector } = createTypedHooks(schema);

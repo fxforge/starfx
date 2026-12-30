@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.17.0]
+
+- [`8c3ee4e`](https://github.com/fxforge/starfx/commit/8c3ee4e044ee102273d06d792bd4f38577ed93d2) ([#92](https://github.com/fxforge/starfx/pull/92) by [@jbolda](https://github.com/fxforge/starfx/../../jbolda)) Import `effection`'s full public API from `starfx/effection` without installing `effection` separately. Existing `effection` re-exports from `starfx` remain available for compatibility, but are marked deprecated.
+- [`a35107b`](https://github.com/fxforge/starfx/commit/a35107b1d1a5aab6c1813f84455dffad58545cd3) ([#96](https://github.com/fxforge/starfx/pull/96) by [@jbolda](https://github.com/fxforge/starfx/../../jbolda)) Remove the deprecated `configureStore`, `createPipe`, and `slice.loader` APIs. Use `createStore`, `createThunks`, and `slice.loaders` instead.
+
+### Enhancements
+
+- [`3088af6`](https://github.com/fxforge/starfx/commit/3088af685ce2dbb321ad23493d8342a22fc5e57f) ([#95](https://github.com/fxforge/starfx/pull/95) by [@jbolda](https://github.com/fxforge/starfx/../../jbolda)) Switch to ESM only.
+
+### Dependencies
+
+- [`8c3ee4e`](https://github.com/fxforge/starfx/commit/8c3ee4e044ee102273d06d792bd4f38577ed93d2) ([#92](https://github.com/fxforge/starfx/pull/92) by [@jbolda](https://github.com/fxforge/starfx/../../jbolda)) Re-export through `starfx/effection` and deprecate any `effection` exports through `starfx`. This will improve clarity to which docs would be appropriate to consult.
+
+### Changes Supporting Development
+
+- [`8c3ee4e`](https://github.com/fxforge/starfx/commit/8c3ee4e044ee102273d06d792bd4f38577ed93d2) ([#92](https://github.com/fxforge/starfx/pull/92) by [@jbolda](https://github.com/fxforge/starfx/../../jbolda)) Moved over to using `pnpm` and updated most of the repo devDeps.
+
 ## \[0.16.1]
 
 ### Dependencies

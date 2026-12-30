@@ -7,7 +7,13 @@
   },
   "files": {
     "ignoreUnknown": false,
-    "includes": ["**", "!**/dist", "!**/.parcel-cache", "!docs/public"]
+    "includes": [
+      "**",
+      "!**/dist",
+      "!**/.parcel-cache",
+      "!**/__snapshots__/tsnapi",
+      "!docs/public"
+    ]
   },
   "formatter": { "enabled": true, "indentStyle": "space" },
   "markdown": { "formatter": { "enabled": false } },

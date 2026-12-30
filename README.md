@@ -82,3 +82,9 @@ CI in one local command.
 The build checks that `src/query/api-types.ts` matches the generated version without
 rewriting it. Run `pnpm template` to regenerate and format the file after
 changing `api-type-template.mts`, then commit both files.
+
+The public API snapshots track runtime exports and generated declarations for every
+package export. They run with the Vitest suite. Run `pnpm api:check` to rebuild and
+check them, or `pnpm api:update` after an intentional API change to regenerate the
+snapshots in `src/test/__snapshots__/tsnapi`.
+For an intentional breaking change, use `TSNAPI_ALLOW_BREAKING=1 pnpm api:update`.

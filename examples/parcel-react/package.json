@@ -9,7 +9,7 @@
   "browserslist": "> 0.5%, last 2 versions, not dead",
   "alias": {
     "node:process": false,
-    "starfx/react": "starfx/dist/esm/react.js"
+    "starfx/react": "starfx/dist/react.js"
   },
   "dependencies": {
     "react": "catalog:",

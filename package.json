@@ -4,12 +4,11 @@
   "description": "A micro-mvc framework for react apps",
   "type": "module",
   "files": [
-    "/dist"
+    "dist"
   ],
   "sideEffects": false,
-  "main": "./dist/cjs/index.js",
-  "types": "./dist/types/index.d.ts",
-  "module": "./dist/esm/index.js",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
   "devEngines": {
     "packageManager": {
       "name": "pnpm",
@@ -31,9 +30,12 @@
     "typecheck": "tsc --noEmit --types node",
     "template": "node ./api-type-template.mts",
     "template:check": "node ./api-type-template.mts --check",
-    "build": "pnpm run template:check && node ./build.mts",
+    "build": "pnpm run template:check && tsdown",
+    "api:check": "pnpm build && vitest run src/test/public-api.test.ts",
+    "api:update": "pnpm build && vitest run src/test/public-api.test.ts -u",
     "dev": "sh -c 'exec pnpm --fail-if-no-match --filter \"$1...\" start' --",
-    "verify": "pnpm --filter '*' run --if-present verify:checks"
+    "verify": "pnpm --filter '*' run --if-present verify:checks",
+    "covector": "covector"
   },
   "repository": {
     "type": "git",
@@ -55,15 +57,18 @@
     "reselect": "^5.1.1"
   },
   "devDependencies": {
+    "@arethetypeswrong/core": "^0.18.5",
     "@biomejs/biome": "^2.6.9",
     "@types/node": "^22.15.29",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
-    "execa": "^9.6.0",
+    "covector": "^0.13.2",
     "nock": "^15.0.7",
     "react": "catalog:",
     "react-dom": "catalog:",
     "react-redux": "catalog:",
+    "tsdown": "^0.23.13",
+    "tsnapi": "^1.6.1",
     "typescript": "catalog:",
     "vitest": "catalog:"
   },
@@ -85,44 +90,20 @@
   },
   "exports": {
     ".": {
-      "import": {
-        "types": "./dist/types/index.d.ts",
-        "default": "./dist/esm/index.js"
-      },
-      "require": {
-        "types": "./dist/types/index.d.ts",
-        "default": "./dist/cjs/index.js"
-      }
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
     },
     "./effection": {
-      "import": {
-        "types": "./dist/types/effection.d.ts",
-        "default": "./dist/esm/effection.js"
-      },
-      "require": {
-        "types": "./dist/types/effection.d.ts",
-        "default": "./dist/cjs/effection.js"
-      }
+      "types": "./dist/effection.d.ts",
+      "default": "./dist/effection.js"
     },
     "./effection/experimental": {
-      "import": {
-        "types": "./dist/types/effection/experimental.d.ts",
-        "default": "./dist/esm/effection/experimental.js"
-      },
-      "require": {
-        "types": "./dist/types/effection/experimental.d.ts",
-        "default": "./dist/cjs/effection/experimental.js"
-      }
+      "types": "./dist/effection/experimental.d.ts",
+      "default": "./dist/effection/experimental.js"
     },
     "./react": {
-      "import": {
-        "types": "./dist/types/react.d.ts",
-        "default": "./dist/esm/react.js"
-      },
-      "require": {
-        "types": "./dist/types/react.d.ts",
-        "default": "./dist/cjs/react.js"
-      }
+      "types": "./dist/react.d.ts",
+      "default": "./dist/react.js"
     },
     "./package.json": "./package.json"
   }

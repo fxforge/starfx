@@ -16,7 +16,5 @@ export default defineConfig({
   clean: true,
   sourcemap: false,
   target: "es2020",
-  plugins: [
-    ApiSnapshot({ outputDir: "src/test/__snapshots__/tsnapi" }),
-  ],
+  plugins: [ApiSnapshot({ outputDir: "src/test/__snapshots__/tsnapi" })],
 });

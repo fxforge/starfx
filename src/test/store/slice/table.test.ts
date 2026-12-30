@@ -1,6 +1,6 @@
 import { updateStore } from "../../../store/fx.js";
 import { createTable, table } from "../../../store/slice/table.js";
-import { configureStore } from "../../../store/store.js";
+import { createStore } from "../../../store/store.js";
 import { expect, test } from "../../../test.js";
 
 type TUser = {
@@ -24,7 +24,7 @@ const second = { id: 2, user: "B" };
 const third = { id: 3, user: "C" };
 
 test("sets up a table", async () => {
-  const store = configureStore({
+  const store = createStore({
     initialState,
   });
 
@@ -35,7 +35,7 @@ test("sets up a table", async () => {
 });
 
 test("adds a row", async () => {
-  const store = configureStore({
+  const store = createStore({
     initialState,
   });
 
@@ -46,7 +46,7 @@ test("adds a row", async () => {
 });
 
 test("removes a row", async () => {
-  const store = configureStore({
+  const store = createStore({
     initialState: {
       ...initialState,
       [NAME]: { [first.id]: first, [second.id]: second } as Record<
@@ -63,7 +63,7 @@ test("removes a row", async () => {
 });
 
 test("updates a row", async () => {
-  const store = configureStore({
+  const store = createStore({
     initialState,
   });
   await store.run(function* () {
@@ -76,7 +76,7 @@ test("updates a row", async () => {
 });
 
 test("gets a row", async () => {
-  const store = configureStore({
+  const store = createStore({
     initialState,
   });
   await store.run(function* () {
@@ -90,7 +90,7 @@ test("gets a row", async () => {
 });
 
 test("when the record doesnt exist, it returns empty record", () => {
-  const store = configureStore({
+  const store = createStore({
     initialState,
   });
 
@@ -99,7 +99,7 @@ test("when the record doesnt exist, it returns empty record", () => {
 });
 
 test("gets all rows", async () => {
-  const store = configureStore({
+  const store = createStore({
     initialState,
   });
   const data = { [first.id]: first, [second.id]: second, [third.id]: third };
@@ -112,7 +112,7 @@ test("gets all rows", async () => {
 // checking types of `result` here
 test("with empty", async () => {
   const tbl = table<TUser>({ empty: first })("users");
-  const store = configureStore({
+  const store = createStore({
     initialState,
   });
 
@@ -130,7 +130,7 @@ test("with empty", async () => {
 // checking types of `result` here
 test("with no empty", async () => {
   const tbl = table<TUser>()("users");
-  const store = configureStore({
+  const store = createStore({
     initialState,
   });
 

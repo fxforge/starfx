@@ -48,11 +48,9 @@ export var ActionContext /* const */
 export var API_ACTION_PREFIX /* const */
 export var call
 export var clearTimers /* const */
-export var configureStore /* const */
 export var createChannel
 export var createContext
 export var createKey /* const */
-export var createPipe /* const */
 export var createQueue
 export var createScope
 export var createSignal

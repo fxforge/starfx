@@ -17,10 +17,6 @@ export const slice = {
   any,
   obj,
   loaders,
-  /**
-   * @deprecated Use `slice.loaders` instead
-   */
-  loader: loaders,
 };
 export type {
   AnyOutput,

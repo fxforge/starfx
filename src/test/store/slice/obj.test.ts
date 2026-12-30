@@ -1,4 +1,4 @@
-import { configureStore, updateStore } from "../../../store/index.js";
+import { createStore, updateStore } from "../../../store/index.js";
 import { createObj } from "../../../store/slice/obj.js";
 import { expect, test } from "../../../test.js";
 
@@ -23,7 +23,7 @@ const slice = createObj<ICurrentUser>({
 });
 
 test("sets up an obj", async () => {
-  const store = configureStore({
+  const store = createStore({
     initialState: {
       [NAME]: crtInitialState,
     },

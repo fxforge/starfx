@@ -48,7 +48,6 @@ export { BaseMiddleware }
 export { BaseSchema }
 export { clearTimers }
 export { compose }
-export { configureStore }
 export { createAction }
 export { CreateAction }
 export { CreateActionFn }
@@ -60,7 +59,6 @@ export { createBatchMdw }
 export { createKey }
 export { createLocalStorageAdapter }
 export { createPersistor }
-export { createPipe }
 export { createSchema }
 export { createSelector }
 export { createStore }

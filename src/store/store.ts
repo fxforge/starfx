@@ -233,8 +233,3 @@ export function createStore<S extends AnyState>({
   scope.set(StoreContext, store as FxStore<AnyState>);
   return store;
 }
-
-/**
- * @deprecated use {@link createStore}
- */
-export const configureStore = createStore;

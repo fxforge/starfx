@@ -349,6 +349,52 @@ test("POST multiple endpoints with same uri", async () => {
   });
 });
 
+test("replace complete URL parameters once, independent of payload order", () => {
+  const { store } = testStore();
+  const api = createApi();
+  api.use(mdw.queryCtx);
+  api.use(mdw.nameParser);
+  api.use(mdw.payload);
+  api.use(api.routes());
+  const urls: string[] = [];
+  const team = api.get<{ org: string; orgId: string }>(
+    "/orgs/:orgId/teams/:org/:orgId",
+    { supervisor: takeEvery },
+    function* (ctx, next) {
+      urls.push(ctx.req().url);
+      yield* next();
+    },
+  );
+  store.run(api.register);
+  store.dispatch(team({ org: "acme", orgId: "42" }));
+  store.dispatch(team({ orgId: "42", org: "a/b?x=1 $&" }));
+  expect(urls).toEqual([
+    "/orgs/42/teams/acme/42",
+    "/orgs/42/teams/a%2Fb%3Fx%3D1%20%24%26/42",
+  ]);
+});
+
+test("ignore an empty payload key that only prefixes a URL parameter", () => {
+  const { store } = testStore();
+  const api = createApi();
+  api.use(mdw.queryCtx);
+  api.use(mdw.nameParser);
+  api.use(mdw.payload);
+  api.use(api.routes());
+  let url = "";
+  const org = api.get<{ org: string; orgId: string }>(
+    "/orgs/:orgId",
+    { supervisor: takeEvery },
+    function* (ctx, next) {
+      url = ctx.req().url;
+      yield* next();
+    },
+  );
+  store.run(api.register);
+  store.dispatch(org({ org: "", orgId: "42" }));
+  expect(url).toEqual("/orgs/42");
+});
+
 test("slug in url but payload has empty string for slug value", () => {
   const { store, schema } = testStore();
   const api = createApi();
